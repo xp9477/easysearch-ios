@@ -28,9 +28,7 @@ public class FeatureRegistry: ObservableObject {
     }
 
     public init() {
-        features.append(EasySearchFeature())
         features.append(UTTrackerFeature())
-        features.append(TrainingLogFeature())
         features.append(ExpenseAssistantFeature())
         features.append(QingLongFeature())
         features.append(WebDAVFeature())

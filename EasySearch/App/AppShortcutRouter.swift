@@ -16,14 +16,14 @@ final class AppShortcutRouter: ObservableObject {
         guard let type = pendingShortcutType else { return }
         pendingShortcutType = nil
         switch type {
-        case "com.easysearch.shortcut.search":
-            navigationState.activateSearch()
         case "com.easysearch.shortcut.ut":
-            navigationState.openWorkbenchModule("uttracker")
-        case "com.easysearch.shortcut.training":
-            navigationState.openWorkbenchModule("training-log")
+            navigationState.openModule("uttracker")
         case "com.easysearch.shortcut.expense":
-            navigationState.openWorkbenchModule("expense-assistant")
+            navigationState.openModule("expense-assistant")
+        case "com.easysearch.shortcut.storage":
+            navigationState.openModule("webdav")
+        case "com.easysearch.shortcut.qinglong":
+            navigationState.openModule("qinglong-management")
         default:
             break
         }

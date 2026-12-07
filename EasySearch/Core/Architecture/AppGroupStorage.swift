@@ -12,10 +12,7 @@ enum AppGroupStorage {
     /// Widget 时期落在 App Group 的数据 key。
     static let sharedKeys = [
         UTTrackerStorage.entriesKey,
-        TrainingLogStorage.snapshotKey,
-        ExpenseAssistantStorage.snapshotKey,
-        SearchEngineUsageStore.countsKey,
-        SearchEngineUsageStore.lastUsedKey
+        ExpenseAssistantStorage.snapshotKey
     ]
 
     /// 节假日缓存 key 前缀(按年份动态生成,迁移时按前缀匹配)。

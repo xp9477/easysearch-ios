@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Design Tokens (Native iOS · System Grouped & Liquid Glass)
+// MARK: - Orbit Design Tokens (Editorial Bento + Selective iOS 26 Glass)
 
 enum ESUI {
     enum Space {
@@ -17,59 +17,121 @@ enum ESUI {
     }
 
     enum Radius {
-        static let xs: CGFloat = 6
-        static let sm: CGFloat = 8
-        static let md: CGFloat = 12
-        static let lg: CGFloat = 16
-        static let xl: CGFloat = 20
+        static let xs: CGFloat = 8
+        static let sm: CGFloat = 10
+        static let md: CGFloat = 14
+        static let lg: CGFloat = 18
+        static let xl: CGFloat = 24
+        static let bento: CGFloat = 24
         static let full: CGFloat = 999
     }
 
-    static let screenHorizontalPadding: CGFloat = Space.md
-    static let sectionSpacing: CGFloat = Space.xl
+    static let screenHorizontalPadding: CGFloat = 18
+    static let sectionSpacing: CGFloat = Space.lg
     static let rowSpacing: CGFloat = Space.sm
     static let cardCornerRadius: CGFloat = Radius.lg
     static let compactCornerRadius: CGFloat = Radius.md
     static let tileCornerRadius: CGFloat = Radius.lg
 
-    static var appBackground: Color { Color(.systemGroupedBackground) }
-    static var surface: Color { Color(.secondarySystemGroupedBackground) }
-    static var elevated: Color { Color(.tertiarySystemGroupedBackground) }
+    /// Refined adaptive canvas: cool porcelain in Light, deep obsidian-slate in Dark.
+    static var appBackground: Color {
+        Color(UIColor { traits in
+            if traits.userInterfaceStyle == .dark {
+                return UIColor(red: 0.047, green: 0.055, blue: 0.082, alpha: 1.0)
+            } else {
+                return UIColor(red: 0.957, green: 0.965, blue: 0.984, alpha: 1.0)
+            }
+        })
+    }
+
+    /// Primary elevated card surface with crisp contrast against the canvas.
+    static var surface: Color {
+        Color(UIColor { traits in
+            if traits.userInterfaceStyle == .dark {
+                return UIColor(red: 0.094, green: 0.110, blue: 0.157, alpha: 1.0)
+            } else {
+                return UIColor.white
+            }
+        })
+    }
+
+    /// Nested / secondary surface inside cards.
+    static var elevated: Color {
+        Color(UIColor { traits in
+            if traits.userInterfaceStyle == .dark {
+                return UIColor(red: 0.133, green: 0.153, blue: 0.212, alpha: 1.0)
+            } else {
+                return UIColor(red: 0.945, green: 0.957, blue: 0.980, alpha: 1.0)
+            }
+        })
+    }
+
     static var fill: Color { Color(.tertiarySystemFill) }
     static var quaternaryFill: Color { Color(.quaternarySystemFill) }
     static var separator: Color { Color(.separator) }
     static var elevatedBackground: Color { elevated }
     static var cardBackground: Color { surface }
 
-    static let accent = Color.blue
-    static let primaryActionFill = Color(red: 36.0 / 255, green: 93.0 / 255, blue: 208.0 / 255)
-    static let success = Color.green
-    static let warning = Color.orange
-    static let danger = Color.red
+    static let accent = Color(red: 0.20, green: 0.48, blue: 0.96)
+    static let primaryActionFill = Color(red: 0.16, green: 0.42, blue: 0.92)
+    static let success = Color(red: 0.13, green: 0.72, blue: 0.45)
+    static let warning = Color(red: 0.95, green: 0.58, blue: 0.12)
+    static let danger = Color(red: 0.92, green: 0.26, blue: 0.28)
 
-    /// Single system color per module (settings-style tinted icons).
+    /// Refined module palette.
     static func moduleColor(for featureID: String) -> Color {
         switch featureID {
-        case "uttracker": return .indigo
-        case "training-log": return .red
-        case "expense-assistant": return .orange
-        case "qinglong-management": return .green
-        case "webdav": return .blue
-        case "currency": return .teal
-        case "utilities": return .gray
-        case "hidden-space": return Color(.systemPurple)
-        default: return .blue
+        case "uttracker": return Color(red: 0.28, green: 0.42, blue: 0.96)
+        case "expense-assistant": return Color(red: 0.94, green: 0.52, blue: 0.14)
+        case "qinglong-management": return Color(red: 0.12, green: 0.70, blue: 0.52)
+        case "webdav": return Color(red: 0.16, green: 0.56, blue: 0.96)
+        case "currency": return Color(red: 0.08, green: 0.66, blue: 0.74)
+        case "utilities": return .secondary
+        case "hidden-space": return Color(red: 0.56, green: 0.34, blue: 0.94)
+        default: return accent
         }
+    }
+}
+
+// MARK: - Ambient Canvas Backdrop
+
+/// Subtle editorial backdrop: gives depth and gentle light falloff without visual noise.
+struct OrbitCanvasBackground: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        ZStack {
+            ESUI.appBackground
+
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                ESUI.accent.opacity(colorScheme == .dark ? 0.16 : 0.08),
+                                Color.indigo.opacity(colorScheme == .dark ? 0.06 : 0.03),
+                                .clear
+                            ],
+                            center: .center,
+                            startRadius: 4,
+                            endRadius: width * 0.72
+                        )
+                    )
+                    .frame(width: width * 1.2, height: width * 1.2)
+                    .offset(x: width * 0.22, y: -width * 0.45)
+                    .allowsHitTesting(false)
+            }
+        }
+        .ignoresSafeArea()
     }
 }
 
 // MARK: - Haptics
 
-/// 统一触觉反馈,保持轻量:选择切换用 selection,点击用 light,结果用 success/warning。
 enum ESHaptics {
     static func selection() {
-        let generator = UISelectionFeedbackGenerator()
-        generator.selectionChanged()
+        UISelectionFeedbackGenerator().selectionChanged()
     }
 
     static func tap() {
@@ -95,49 +157,39 @@ enum ESHaptics {
 
 // MARK: - Motion
 
-/// 动效 token。遵循两条硬规则:
-/// 1. UI 动画一律 < 300ms,越频繁的操作动得越少;
-/// 2. 开启「减弱动态效果」时降级为纯淡入淡出,绝不 spring / 位移。
 enum ESMotion {
     private static var reduceMotion: Bool {
         UIAccessibility.isReduceMotionEnabled
     }
 
-    /// 按压反馈:高频动作动得越少越好,固定 140ms ease-out。
     static var press: Animation {
         .easeOut(duration: 0.14)
     }
 
-    /// 高频切换(分类、日期、状态胶囊)。
     static var quick: Animation {
         reduceMotion ? .linear(duration: 0.12) : .spring(duration: 0.24, bounce: 0)
     }
 
-    /// 内容出现、结果切换等低频转场。
     static var content: Animation {
-        reduceMotion ? .easeOut(duration: 0.16) : .spring(duration: 0.32, bounce: 0.08)
+        reduceMotion ? .easeOut(duration: 0.16) : .spring(duration: 0.34, bounce: 0.08)
     }
 
-    /// 进度条、环形进度等数值补间。
     static var value: Animation {
         reduceMotion ? .linear(duration: 0.16) : .spring(duration: 0.45, bounce: 0)
     }
 
-    /// 内容插入/移除的过渡:减弱动态时只做淡入淡出。
     static var appear: AnyTransition {
         reduceMotion
             ? .opacity
             : .opacity.combined(with: .move(edge: .bottom))
     }
 
-    /// 顶部横幅/toast。
     static var reduceMotionSafeTopBanner: AnyTransition {
         reduceMotion
             ? .opacity
             : .opacity.combined(with: .move(edge: .top))
     }
 
-    /// 元素在原地出现(译文卡、气泡)。永不从 scale(0) 开始。
     static var pop: AnyTransition {
         reduceMotion
             ? .opacity
@@ -154,8 +206,8 @@ struct ESCardButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.88 : 1)
-            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.98 : 1))
+            .opacity(configuration.isPressed ? 0.92 : 1)
+            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.982 : 1))
             .animation(reduceMotion ? nil : ESMotion.press, value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, isPressed in
                 guard haptics, isPressed else { return }
@@ -164,43 +216,80 @@ struct ESCardButtonStyle: ButtonStyle {
     }
 }
 
-// MARK: - View Chrome
+// MARK: - Card & Surface Modifiers
+
+private struct OrbitSurfaceModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    let cornerRadius: CGFloat
+    let tint: Color?
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(ESUI.surface)
+                    .overlay {
+                        if let tint {
+                            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [
+                                            tint.opacity(colorScheme == .dark ? 0.14 : 0.07),
+                                            .clear
+                                        ],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                        }
+                    }
+                    .shadow(
+                        color: .black.opacity(colorScheme == .dark ? 0.24 : 0.045),
+                        radius: colorScheme == .dark ? 16 : 14,
+                        x: 0,
+                        y: colorScheme == .dark ? 8 : 5
+                    )
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(
+                        colorScheme == .dark
+                            ? Color.white.opacity(0.085)
+                            : Color.black.opacity(0.055),
+                        lineWidth: 0.75
+                    )
+            }
+    }
+}
 
 extension View {
     func esScreenBackground() -> some View {
-        background(ESUI.appBackground.ignoresSafeArea())
+        background(OrbitCanvasBackground())
     }
 
-    /// iOS 26 native TabView manages bottom safe-area automatically.
     func esBottomTabPadding(_ extra: CGFloat = 0) -> some View {
         padding(.bottom, extra)
     }
 
-    /// Native grouped-style card with subtle border and adaptive fill.
+    func orbitBentoCard(
+        padding: CGFloat = ESUI.Space.lg,
+        cornerRadius: CGFloat = ESUI.Radius.bento,
+        tint: Color? = nil
+    ) -> some View {
+        self.padding(padding)
+            .modifier(OrbitSurfaceModifier(cornerRadius: cornerRadius, tint: tint))
+    }
+
     func esCard(
         padding: CGFloat = ESUI.Space.md,
         cornerRadius: CGFloat = ESUI.cardCornerRadius
     ) -> some View {
         self.padding(padding)
-            .background(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(ESUI.surface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(Color.primary.opacity(0.04), lineWidth: 0.5)
-            )
+            .modifier(OrbitSurfaceModifier(cornerRadius: cornerRadius, tint: nil))
     }
 
     func esSurface(cornerRadius: CGFloat = ESUI.cardCornerRadius) -> some View {
-        background(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(ESUI.surface)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .stroke(Color.primary.opacity(0.04), lineWidth: 0.5)
-        )
+        modifier(OrbitSurfaceModifier(cornerRadius: cornerRadius, tint: nil))
     }
 }
 
@@ -216,12 +305,14 @@ struct ESNavigationRow: View {
 
     var body: some View {
         HStack(spacing: ESUI.Space.sm) {
-            ESFeatureIcon(systemName: icon, color: color, size: 30)
+            ESFeatureIcon(systemName: icon, color: color, size: 32)
                 .accessibilityHidden(true)
 
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: ESUI.Space.sm) {
-                    Text(title).fixedSize(horizontal: true, vertical: false)
+                    Text(title)
+                        .font(.body.weight(.medium))
+                        .fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: 0)
                     if let status {
                         statusLabel(status).fixedSize(horizontal: true, vertical: false)
@@ -230,6 +321,7 @@ struct ESNavigationRow: View {
 
                 VStack(alignment: .leading, spacing: ESUI.Space.xs) {
                     Text(title)
+                        .font(.body.weight(.medium))
                     if let status { statusLabel(status) }
                 }
             }
@@ -247,11 +339,11 @@ struct ESNavigationRow: View {
     private func statusLabel(_ status: String) -> some View {
         Text(status)
             .font(.subheadline)
-            .foregroundStyle(needsAttention ? Color.primary : Color.secondary)
+            .foregroundStyle(needsAttention ? ESUI.warning : Color.secondary)
     }
 }
 
-// MARK: - Module Tile (Workbench)
+// MARK: - Module Tile
 
 struct ESModuleTile: View {
     let title: String
@@ -259,7 +351,6 @@ struct ESModuleTile: View {
     var systemImage: String
     var featureID: String
     var status: FeatureStatusSummary? = nil
-    /// Compact numeric badge (e.g. overdue expense count). Preferred over status text.
     var badgeCount: Int? = nil
     var isWide: Bool = false
     var customIcon: AnyView? = nil
@@ -282,12 +373,12 @@ struct ESModuleTile: View {
 
                 if let summary, !summary.isEmpty {
                     Text(summary)
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 } else if let status {
                     Text(status.text)
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -309,14 +400,7 @@ struct ESModuleTile: View {
         .padding(.horizontal, ESUI.Space.md)
         .padding(.vertical, ESUI.Space.sm + 2)
         .frame(maxWidth: .infinity, minHeight: isWide ? 56 : 64, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: ESUI.tileCornerRadius, style: .continuous)
-                .fill(ESUI.surface)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: ESUI.tileCornerRadius, style: .continuous)
-                .stroke(Color.primary.opacity(0.04), lineWidth: 0.5)
-        )
+        .esSurface(cornerRadius: ESUI.tileCornerRadius)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityLabelText)
@@ -363,15 +447,7 @@ struct ESModuleHero: View {
 
             Spacer(minLength: 0)
         }
-        .padding(ESUI.Space.md)
-        .background(
-            RoundedRectangle(cornerRadius: ESUI.cardCornerRadius, style: .continuous)
-                .fill(ESUI.surface)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: ESUI.cardCornerRadius, style: .continuous)
-                .stroke(Color.primary.opacity(0.04), lineWidth: 0.5)
-        )
+        .esCard()
         .accessibilityElement(children: .combine)
     }
 }
@@ -446,11 +522,24 @@ struct ESFeatureIcon: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                .fill(color.opacity(0.14))
+            RoundedRectangle(cornerRadius: size * 0.30, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            color.opacity(0.18),
+                            color.opacity(0.09)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: size * 0.30, style: .continuous)
+                        .strokeBorder(color.opacity(0.18), lineWidth: 0.6)
+                )
 
             Image(systemName: systemName)
-                .font(.system(size: size * 0.44, weight: .semibold))
+                .font(.system(size: size * 0.43, weight: .semibold))
                 .foregroundStyle(color)
         }
         .frame(width: size, height: size)
@@ -496,8 +585,8 @@ struct ESStatusBadge: View {
         Text(text)
             .font(.caption2.weight(.semibold))
             .foregroundStyle(tone.color)
-            .padding(.horizontal, 8)
-            .padding(.vertical, ESUI.Space.xxs)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
             .background(Capsule().fill(tone.color.opacity(0.12)))
             .overlay(
                 Capsule()
@@ -509,10 +598,7 @@ struct ESStatusBadge: View {
 
 // MARK: - Banner
 
-/// Compatibility alias used by module views (same as ESStatusBanner).
 typealias ESInfoBanner = ESStatusBanner
-
-/// Compatibility alias (v1 name).
 typealias ESStatusPill = ESStatusBadge
 
 struct ESStatusBanner: View {
@@ -545,11 +631,11 @@ struct ESStatusBanner: View {
         .padding(ESUI.Space.md)
         .background(
             RoundedRectangle(cornerRadius: ESUI.cardCornerRadius, style: .continuous)
-                .fill(tone.color.opacity(0.08))
+                .fill(tone.color.opacity(0.09))
         )
         .overlay(
             RoundedRectangle(cornerRadius: ESUI.cardCornerRadius, style: .continuous)
-                .stroke(tone.color.opacity(0.18), lineWidth: 0.5)
+                .stroke(tone.color.opacity(0.20), lineWidth: 0.6)
         )
         .accessibilityElement(children: .combine)
     }

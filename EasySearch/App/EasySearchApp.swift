@@ -1,11 +1,5 @@
 import SwiftUI
 
-enum AppTab: Hashable {
-    case search
-    case workbench
-    case settings
-}
-
 enum SettingsRoute: Hashable {
     case cloudSync
     case utTracker
@@ -18,51 +12,56 @@ enum SettingsRoute: Hashable {
 
 @MainActor
 final class AppNavigationState: ObservableObject {
-    @Published var selectedTab: AppTab = .search
+    @Published var isPresentingSettings = false
     @Published var pendingSettingsRoute: SettingsRoute?
-    /// 递增即触发搜索框聚焦(切到搜索 Tab / 深链进入时)。
-    @Published var searchActivationToken = 0
-    /// 深链带入的搜索词。
-    @Published var pendingSearchQuery: String?
-    /// 深链请求打开的工作台模块(feature id)。
-    @Published var pendingWorkbenchFeatureID: String?
+    /// 深链或快捷方式请求打开的模块(feature id)。
+    @Published var pendingModuleID: String?
 
     func openSettings(_ route: SettingsRoute? = nil) {
         pendingSettingsRoute = route
-        selectedTab = .settings
+        isPresentingSettings = true
     }
 
-    func activateSearch(query: String? = nil) {
-        selectedTab = .search
-        if let query, !query.isEmpty {
-            pendingSearchQuery = query
-        } else {
-            searchActivationToken += 1
-        }
+    func dismissSettings() {
+        isPresentingSettings = false
+        pendingSettingsRoute = nil
     }
 
+    func openModule(_ featureID: String) {
+        isPresentingSettings = false
+        pendingSettingsRoute = nil
+        pendingModuleID = featureID
+    }
+
+    /// 兼容旧调用命名。
     func openWorkbenchModule(_ featureID: String) {
-        selectedTab = .workbench
-        pendingWorkbenchFeatureID = featureID
+        openModule(featureID)
     }
 
-    /// 统一处理 easysearch:// 深链(Widget / Quick Actions / 分享)。
+    /// 统一处理 easysearch:// 与 orbit:// 深链(Quick Actions / 分享 / 系统跳转)。
     func handleDeepLink(_ url: URL) -> Bool {
-        guard url.scheme?.lowercased() == "easysearch" else { return false }
+        guard let scheme = url.scheme?.lowercased(),
+              scheme == "easysearch" || scheme == "orbit" else {
+            return false
+        }
         switch url.host?.lowercased() {
-        case "search":
-            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-                .queryItems?.first(where: { $0.name == "q" })?.value
-            activateSearch(query: query)
-            return true
         case "ut":
-            openWorkbenchModule("uttracker")
-            return true
-        case "training":
-            openWorkbenchModule("training-log")
+            openModule("uttracker")
             return true
         case "expense":
-            openWorkbenchModule("expense-assistant")
+            openModule("expense-assistant")
+            return true
+        case "storage", "webdav":
+            openModule("webdav")
+            return true
+        case "qinglong":
+            openModule("qinglong-management")
+            return true
+        case "currency":
+            openModule("currency")
+            return true
+        case "settings":
+            openSettings()
             return true
         default:
             return false
@@ -88,7 +87,7 @@ struct EasySearchApp: App {
                 .environmentObject(registry)
                 .environmentObject(statusCenter)
                 .environmentObject(CloudSyncViewModel.shared)
-                .tint(.blue)
+                .tint(ESUI.accent)
                 .onAppear {
                     statusCenter.attach(registry: registry)
                     ShareActionRegistry.register(WebDAVStoreShareAction())
@@ -116,26 +115,48 @@ struct EasySearchApp: App {
     }
 }
 
-private enum RemovedFeatureData {
+enum RemovedFeatureData {
+    static let removedDefaultsKeys = [
+        "search.history.v1",
+        "cached_search_engines",
+        "search_engines.remote_last_modified",
+        "search.engineUsage.counts.v1",
+        "search.engineUsage.lastUsed.v1",
+        "training_log.snapshot.v1",
+        "email-assistant.persisted-state.v1",
+        "email-assistant.persisted-state.v2",
+        "email-assistant.persisted-state.v3",
+        "imageTranslate.targetLanguage",
+        "imageTranslate.ai.baseURL",
+        "imageTranslate.deepseek.model"
+    ]
+
     static func cleanup(
         userDefaults: UserDefaults = .standard,
         fileManager: FileManager = .default
     ) {
-        [
-            "search.history.v1",
-            "email-assistant.persisted-state.v1",
-            "email-assistant.persisted-state.v2",
-            "email-assistant.persisted-state.v3",
-            "imageTranslate.targetLanguage",
-            "imageTranslate.ai.baseURL",
-            "imageTranslate.deepseek.model"
-        ].forEach { userDefaults.removeObject(forKey: $0) }
+        removedDefaultsKeys.forEach { userDefaults.removeObject(forKey: $0) }
+
+        // Clean up removed feature IDs from persisted module ordering if present.
+        let orderKey = "featureRegistry.moduleFeatureOrder"
+        if let savedOrder = userDefaults.stringArray(forKey: orderKey) {
+            let pruned = savedOrder.filter { $0 != "training-log" && $0 != "easysearch" }
+            if pruned != savedOrder {
+                userDefaults.set(pruned, forKey: orderKey)
+            }
+        }
 
         let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? fileManager.temporaryDirectory
         let imageTranslateDirectory = appSupport
             .appendingPathComponent("EasySearch/ImageTranslate", isDirectory: true)
         try? fileManager.removeItem(at: imageTranslateDirectory)
+
+        let cachesDirectory = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first
+            ?? fileManager.temporaryDirectory
+        let faviconCacheDirectory = cachesDirectory
+            .appendingPathComponent("EasySearch/Favicons-v1", isDirectory: true)
+        try? fileManager.removeItem(at: faviconCacheDirectory)
 
         KeychainStore(service: "com.easysearch.image-translate")
             .delete(account: "ai.api-key.v1")
@@ -144,49 +165,38 @@ private enum RemovedFeatureData {
 
 private struct AppShellView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var searchViewModel = SearchViewModel()
     @StateObject private var navigationState = AppNavigationState()
     @StateObject private var shareInboxCoordinator = ShareInboxCoordinator()
     @ObservedObject private var shortcutRouter = AppShortcutRouter.shared
 
     var body: some View {
-        TabView(selection: $navigationState.selectedTab) {
-            Tab("搜索", systemImage: "magnifyingglass", value: AppTab.search) {
-                EasySearchView(viewModel: searchViewModel)
-            }
-
-            Tab("工作台", systemImage: "square.grid.2x2", value: AppTab.workbench) {
-                DashboardView(isTabActive: navigationState.selectedTab == .workbench)
-            }
-
-            Tab("设置", systemImage: "gearshape", value: AppTab.settings) {
-                SettingsView()
-            }
-        }
-        .appTabBarBehavior()
-        .environmentObject(navigationState)
-        .task {
-            shareInboxCoordinator.refreshIfNeeded()
-            shortcutRouter.consume(into: navigationState)
-            await searchViewModel.refreshConfigIfNeededOnLaunch()
-        }
-        .onChange(of: shortcutRouter.pendingShortcutType) { _, newValue in
-            guard newValue != nil else { return }
-            shortcutRouter.consume(into: navigationState)
-        }
-        .onOpenURL { url in
-            if navigationState.handleDeepLink(url) { return }
-            shareInboxCoordinator.handleIncomingURL(url)
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
+        DashboardView(isTabActive: !navigationState.isPresentingSettings)
+            .environmentObject(navigationState)
+            .task {
                 shareInboxCoordinator.refreshIfNeeded()
+                shortcutRouter.consume(into: navigationState)
             }
-        }
-        .sheet(item: $shareInboxCoordinator.presentedBatch) { batch in
-            IncomingShareActionsView(items: batch.items) { _ in
-                shareInboxCoordinator.consume(batch)
+            .onChange(of: shortcutRouter.pendingShortcutType) { _, newValue in
+                guard newValue != nil else { return }
+                shortcutRouter.consume(into: navigationState)
             }
-        }
+            .onOpenURL { url in
+                if navigationState.handleDeepLink(url) { return }
+                shareInboxCoordinator.handleIncomingURL(url)
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    shareInboxCoordinator.refreshIfNeeded()
+                }
+            }
+            .sheet(isPresented: $navigationState.isPresentingSettings) {
+                SettingsView()
+                    .environmentObject(navigationState)
+            }
+            .sheet(item: $shareInboxCoordinator.presentedBatch) { batch in
+                IncomingShareActionsView(items: batch.items) { _ in
+                    shareInboxCoordinator.consume(batch)
+                }
+            }
     }
 }

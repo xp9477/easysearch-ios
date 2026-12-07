@@ -340,21 +340,6 @@ final class CloudSyncViewModel: ObservableObject {
         }
     }
 
-    func syncTrainingDayUpsertIfPossible(_ day: WorkoutDay) async {
-        guard let expectedUserID = await preparedMutationUserID() else { return }
-        do {
-            try await cloudService.upsertTrainingDay(
-                day,
-                expectedUserID: expectedUserID
-            )
-            guard mutationAccountIsCurrent(expectedUserID) else { return }
-            report("已同步训练记录到云端")
-        } catch {
-            guard mutationAccountIsCurrent(expectedUserID) else { return }
-            handleCloudMutationError(error, fallbackMessage: "训练记录云端同步失败")
-        }
-    }
-
     func syncExpenseMonthlyClaimIfPossible(_ claim: MonthlyExpenseClaim) async {
         guard let expectedUserID = await preparedMutationUserID() else { return }
         do {
@@ -536,33 +521,6 @@ final class CloudSyncViewModel: ObservableObject {
                     )
                 },
                 merge: HiddenCloudMerge.qingLongProfiles
-            ).eraseToAnyCollection(),
-            CloudSyncCollection(
-                label: "训练",
-                unit: "天",
-                loadLocal: {
-                    Array(TrainingLogLocalStore().loadSnapshot().days.values)
-                },
-                fetchRemote: {
-                    try await self.cloudService.fetchTrainingDays(expectedUserID: expectedUserID)
-                },
-                saveLocal: { days in
-                    let store = TrainingLogLocalStore()
-                    var map: [String: WorkoutDay] = [:]
-                    for day in days {
-                        map[day.id] = day
-                    }
-                    var snapshot = store.loadSnapshot()
-                    snapshot.days = map
-                    store.saveSnapshot(snapshot)
-                },
-                upsertRemote: {
-                    try await self.cloudService.upsertTrainingDays(
-                        $0,
-                        expectedUserID: expectedUserID
-                    )
-                },
-                merge: HiddenCloudMerge.workoutDays
             ).eraseToAnyCollection(),
             CloudSyncCollection(
                 label: "月度报销",

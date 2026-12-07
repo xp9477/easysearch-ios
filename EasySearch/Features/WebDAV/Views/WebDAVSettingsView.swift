@@ -431,7 +431,7 @@ private struct ExternalStorageLicenseSheet: View {
             return content
         }
         return """
-        EasySearch 外置存储 (SMB / WebDAV) 开源许可证声明
+        Orbit 外置存储 (SMB / WebDAV) 开源许可证声明
 
         1. AMSMB2
         Copyright (c) Amir Abbas Mousavian

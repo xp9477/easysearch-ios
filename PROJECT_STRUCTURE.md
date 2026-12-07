@@ -1,30 +1,29 @@
-# EasySearch iOS 文件结构
+# Orbit iOS 文件结构
 
 ```text
 easysearch-ios
 ├── EasySearch.xcodeproj
+├── EasySearchFileProvider/          # 系统「文件」App 外置存储挂载扩展
 ├── EasySearchShare/                 # Share Extension → App Group 收件箱
 ├── EasySearchTests/
 ├── supabase/                        # 云端 schema 参考
 └── EasySearch
     ├── App/
-    │   └── EasySearchApp.swift      # Tab 壳、生命周期、注入 Registry/Cloud/Status
+    │   └── EasySearchApp.swift      # 全屏 Bento 壳、模态设置路由、生命周期与依赖注入
     ├── Core/
     │   ├── Architecture/            # AppFeature、FeatureRegistry、FeatureStatusCenter
     │   ├── CloudSync/               # Coordinator、Supabase 后端、CloudSyncViewModel
     │   ├── Security/                # KeychainStore
     │   ├── Sharing/                 # Share inbox + ShareAction 协议
-    │   └── UIComponents/
+    │   └── UIComponents/            # Orbit 设计系统与动效物理内核
     ├── Features/
-    │   ├── EasySearch/              # 主 Tab：多引擎搜索启动器
-    │   ├── Dashboard/               # 工作台 + Hidden Space + HiddenSpaceFeature
+    │   ├── Dashboard/               # Orbit Bento 主页 + Hidden Space
     │   ├── UTTracker/               # UT 记录（可上云）
-    │   ├── TrainingLog/             # 训练记录（仅本地）
-    │   ├── ExpenseAssistant/        # 报销助手（仅本地）
-    │   ├── QingLong/                # 青龙面板（profile 可上云，密钥本地）
-    │   ├── WebDAV/                  # WebDAV + 分享入库动作
-    │   ├── Utilities/               # 汇率等
-    │   └── Settings/                # 设置壳 + 云同步设置页
+    │   ├── ExpenseAssistant/        # 报销助手（可上云）
+    │   ├── QingLong/                # 青龙面板（profile 可上云，密钥存 Keychain）
+    │   ├── WebDAV/                  # WebDAV / SMB 外置存储 + 分享入库动作
+    │   ├── Utilities/               # 汇率换算
+    │   └── Settings/                # 设置抽屉 + 云同步与软件更新
     ├── Resources/
     └── Assets.xcassets
 ```

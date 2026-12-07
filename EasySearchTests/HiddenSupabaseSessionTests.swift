@@ -304,45 +304,6 @@ final class HiddenSupabaseSessionTests: XCTestCase {
         XCTAssertEqual(store.load()?.userID, signedInUser)
     }
 
-    func testUnknownTrainingUnitFailsClosedInsteadOfCreatingTombstone() async throws {
-        let userID = UUID()
-        let original = makeSession(prefix: "training", userID: userID, expiresIn: 3_600)
-        let store = InMemorySupabaseSessionStore(session: original)
-        let transport = ControlledSupabaseTransport()
-        let service = makeService(store: store, transport: transport)
-        let responseData = try JSONSerialization.data(withJSONObject: [[
-            "day_id": "2026-08-15",
-            "day_start": "2026-08-15T00:00:00.000Z",
-            "note": "future payload",
-            "updated_at": "2026-08-15T09:00:00.000Z",
-            "lines": [[
-                "id": UUID().uuidString,
-                "exercise_id": "future-exercise",
-                "exercise_name": "未来动作",
-                "amount": 1,
-                "unit": "future-unit",
-                "created_at": "2026-08-15T08:00:00.000Z"
-            ]]
-        ]])
-
-        let fetch = Task { try await service.fetchTrainingDays(expectedUserID: userID) }
-        await transport.waitForRequestCount(1)
-        await transport.succeedRequest(at: 0, data: responseData)
-
-        do {
-            _ = try await fetch.value
-            XCTFail("Unknown remote units must fail the collection instead of dropping lines")
-        } catch DecodingError.dataCorrupted(let context) {
-            XCTAssertTrue(context.debugDescription.contains("Unsupported training unit"))
-        } catch {
-            XCTFail("Unexpected error: \(error)")
-        }
-
-        let requestCount = await transport.requestCount
-        XCTAssertEqual(requestCount, 1)
-        XCTAssertEqual(store.load()?.userID, original.userID)
-    }
-
     private var testConfiguration: HiddenSupabaseConfiguration {
         HiddenSupabaseConfiguration(
             baseURL: URL(string: "https://project.supabase.co")!,

@@ -46,7 +46,15 @@ struct SettingsView: View {
             }
             .listStyle(.insetGrouped)
             .navigationTitle("设置")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") {
+                        navigationState.dismissSettings()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
             .navigationDestination(for: SettingsRoute.self, destination: settingsDestination)
             .task {
                 await cloudViewModel.prepareIfNeeded()
@@ -57,12 +65,6 @@ struct SettingsView: View {
             }
             .onChange(of: navigationState.pendingSettingsRoute) {
                 handlePendingRouteIfNeeded()
-            }
-            .onChange(of: navigationState.selectedTab) { _, tab in
-                if tab == .settings {
-                    Task { await statusCenter.refresh() }
-                    handlePendingRouteIfNeeded()
-                }
             }
         }
     }
@@ -135,7 +137,7 @@ private struct SoftwareUpdateView: View {
         case let .updateAvailable(current, remote):
             Section {
                 versionSummary(
-                    "EasySearch \(remote.versionLabel)",
+                    "Orbit \(remote.versionLabel)",
                     detail: remote.versionLabel == service.currentVersionLabel
                         ? "有新构建 · \(remote.build)"
                         : "有新版本"
@@ -157,7 +159,7 @@ private struct SoftwareUpdateView: View {
 
         case let .upToDate(current, remote):
             Section {
-                versionSummary("EasySearch \(service.currentVersionLabel)", detail: "已是最新版本")
+                versionSummary("Orbit \(service.currentVersionLabel)", detail: "已是最新版本")
                 Button("重新检查", systemImage: "arrow.clockwise") { Task { await checkForUpdates() } }
             }
             if remote.resolvedBuildNumber == Int(service.currentBuild) { releaseNotes(remote) }

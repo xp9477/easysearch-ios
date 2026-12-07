@@ -24,15 +24,16 @@ final class AppGroupRollbackTests: XCTestCase {
 
     func testRollbackCopiesGroupValuesOverStandard() {
         let entriesData = Data("group-entries".utf8)
+        let expenseData = Data("group-expenses".utf8)
         group.set(entriesData, forKey: UTTrackerStorage.entriesKey)
-        group.set(["Google": 3], forKey: SearchEngineUsageStore.countsKey)
+        group.set(expenseData, forKey: ExpenseAssistantStorage.snapshotKey)
         group.set(Data("group-holiday".utf8), forKey: "\(AppGroupStorage.holidayCacheKeyPrefix)2026_v1")
         standard.set(Data("stale".utf8), forKey: UTTrackerStorage.entriesKey)
 
         AppGroupStorage.rollbackToStandardIfNeeded(standard: standard, group: group)
 
         XCTAssertEqual(standard.data(forKey: UTTrackerStorage.entriesKey), entriesData)
-        XCTAssertEqual(standard.dictionary(forKey: SearchEngineUsageStore.countsKey) as? [String: Int], ["Google": 3])
+        XCTAssertEqual(standard.data(forKey: ExpenseAssistantStorage.snapshotKey), expenseData)
         XCTAssertEqual(
             standard.data(forKey: "\(AppGroupStorage.holidayCacheKeyPrefix)2026_v1"),
             Data("group-holiday".utf8)
@@ -41,13 +42,13 @@ final class AppGroupRollbackTests: XCTestCase {
     }
 
     func testRollbackRunsOnlyOnce() {
-        group.set(Data("first".utf8), forKey: TrainingLogStorage.snapshotKey)
+        group.set(Data("first".utf8), forKey: ExpenseAssistantStorage.snapshotKey)
         AppGroupStorage.rollbackToStandardIfNeeded(standard: standard, group: group)
 
-        group.set(Data("second".utf8), forKey: TrainingLogStorage.snapshotKey)
+        group.set(Data("second".utf8), forKey: ExpenseAssistantStorage.snapshotKey)
         AppGroupStorage.rollbackToStandardIfNeeded(standard: standard, group: group)
 
-        XCTAssertEqual(standard.data(forKey: TrainingLogStorage.snapshotKey), Data("first".utf8))
+        XCTAssertEqual(standard.data(forKey: ExpenseAssistantStorage.snapshotKey), Data("first".utf8))
     }
 
     func testRollbackKeepsStandardValuesWhenGroupIsEmpty() {
@@ -86,5 +87,57 @@ final class AppGroupRollbackTests: XCTestCase {
 
         XCTAssertEqual(store.match(for: UUID()), .mismatches)
         XCTAssertEqual(standard.string(forKey: key), "not-a-uuid")
+    }
+
+    func testRemovedFeatureCleanupPurgesSearchAndTrainingKeysAndPrunesModuleOrder() {
+        standard.set(Data("engines".utf8), forKey: "cached_search_engines")
+        standard.set(["Google": 5], forKey: "search.engineUsage.counts.v1")
+        standard.set(Data("workout".utf8), forKey: "training_log.snapshot.v1")
+        standard.set(
+            ["training-log", "uttracker", "easysearch", "webdav"],
+            forKey: "featureRegistry.moduleFeatureOrder"
+        )
+        let keptExpense = Data("keep-expense".utf8)
+        standard.set(keptExpense, forKey: ExpenseAssistantStorage.snapshotKey)
+
+        RemovedFeatureData.cleanup(userDefaults: standard)
+
+        XCTAssertNil(standard.data(forKey: "cached_search_engines"))
+        XCTAssertNil(standard.dictionary(forKey: "search.engineUsage.counts.v1"))
+        XCTAssertNil(standard.data(forKey: "training_log.snapshot.v1"))
+        XCTAssertEqual(
+            standard.stringArray(forKey: "featureRegistry.moduleFeatureOrder"),
+            ["uttracker", "webdav"]
+        )
+        XCTAssertEqual(standard.data(forKey: ExpenseAssistantStorage.snapshotKey), keptExpense)
+    }
+
+    @MainActor
+    func testOrbitNavigationRoutesSupportedDeepLinksAndRejectsRemovedModules() throws {
+        let nav = AppNavigationState()
+
+        XCTAssertTrue(nav.handleDeepLink(try XCTUnwrap(URL(string: "orbit://ut"))))
+        XCTAssertEqual(nav.pendingModuleID, "uttracker")
+        XCTAssertFalse(nav.isPresentingSettings)
+
+        XCTAssertTrue(nav.handleDeepLink(try XCTUnwrap(URL(string: "easysearch://storage"))))
+        XCTAssertEqual(nav.pendingModuleID, "webdav")
+
+        XCTAssertTrue(nav.handleDeepLink(try XCTUnwrap(URL(string: "orbit://settings"))))
+        XCTAssertTrue(nav.isPresentingSettings)
+
+        XCTAssertFalse(nav.handleDeepLink(try XCTUnwrap(URL(string: "easysearch://search?q=test"))))
+        XCTAssertFalse(nav.handleDeepLink(try XCTUnwrap(URL(string: "easysearch://training"))))
+    }
+
+    func testFeatureRegistryRegistersOnlyOrbitCoreModules() {
+        let registry = FeatureRegistry()
+        let publicIDs = Set(registry.moduleListFeatures.map(\.id))
+        XCTAssertEqual(
+            publicIDs,
+            ["uttracker", "expense-assistant", "qinglong-management", "webdav", "currency"]
+        )
+        XCTAssertTrue(registry.primaryTabFeatures.isEmpty)
+        XCTAssertEqual(registry.hiddenFeatures.map(\.id), ["hidden-space"])
     }
 }

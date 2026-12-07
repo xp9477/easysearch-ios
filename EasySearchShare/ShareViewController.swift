@@ -285,7 +285,7 @@ private enum ShareExtensionError: LocalizedError {
         case .noAttachments:
             return "没有找到可处理的分享内容。"
         case .appGroupUnavailable:
-            return "共享容器不可用，请检查 EasySearch 的 App Group 配置。"
+            return "共享容器不可用，请检查 Orbit 的 App Group 配置。"
         case .unreadableAttachment:
             return "无法读取这个分享项目。"
         }
@@ -340,7 +340,7 @@ private struct ShareExtensionRootView: View {
                     }
                 }
             }
-            .navigationTitle("EasySearch")
+            .navigationTitle("Orbit")
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(isStaging)
             .toolbar {
@@ -368,7 +368,7 @@ private struct ShareExtensionRootView: View {
         case .ready, .staging:
             return nil
         case .staged:
-            return "内容已安全暂存。系统未允许分享扩展自动打开主 App，请打开 EasySearch 继续选择远程文件夹。"
+            return "内容已安全暂存。系统未允许分享扩展自动打开主 App，请打开 Orbit 继续选择远程文件夹。"
         case let .failed(message):
             return message
         }

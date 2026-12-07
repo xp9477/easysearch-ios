@@ -124,30 +124,6 @@ enum HiddenCloudMerge {
         return merged
     }
 
-    static func workoutDays(primary: [WorkoutDay], secondary: [WorkoutDay]) -> [WorkoutDay] {
-        var byID: [String: WorkoutDay] = [:]
-
-        for day in primary + secondary {
-            if let existing = byID[day.id] {
-                if existing.updatedAt > day.updatedAt {
-                    continue
-                }
-
-                if existing.updatedAt == day.updatedAt {
-                    // Equal clocks are possible after JSON round-trips. Deletion must
-                    // win ties; otherwise an empty-day tombstone can be resurrected.
-                    if existing.isTombstone || !day.isTombstone {
-                        continue
-                    }
-                }
-            }
-
-            byID[day.id] = day
-        }
-
-        return byID.values.sorted { $0.dayStart > $1.dayStart }
-    }
-
     static func monthlyExpenseClaims(
         primary: [MonthlyExpenseClaim],
         secondary: [MonthlyExpenseClaim]
@@ -694,96 +670,6 @@ private struct HiddenSupabaseQingLongPanelProfilePayload: Encodable {
         display_name = profile.displayName
         saved_at = HiddenSupabaseDateFormatter.string(from: profile.savedAt)
         last_connected_at = profile.lastConnectedAt.map(HiddenSupabaseDateFormatter.string(from:))
-    }
-}
-
-private struct HiddenSupabaseTrainingLineDTO: Codable {
-    let id: UUID
-    let exercise_id: String
-    let exercise_name: String
-    let amount: Int
-    let unit: String
-    let created_at: String
-
-    init(line: WorkoutLine) {
-        id = line.id
-        exercise_id = line.exerciseID
-        exercise_name = line.exerciseName
-        amount = line.amount
-        unit = line.unit.rawValue
-        created_at = HiddenSupabaseDateFormatter.string(from: line.createdAt)
-    }
-
-    func asLine() throws -> WorkoutLine {
-        guard let decodedUnit = ExerciseUnit(rawValue: unit) else {
-            throw DecodingError.dataCorrupted(
-                DecodingError.Context(
-                    codingPath: [],
-                    debugDescription: "Unsupported training unit: \(unit)"
-                )
-            )
-        }
-        guard let createdAt = HiddenSupabaseDateFormatter.date(from: created_at) else {
-            throw DecodingError.dataCorrupted(
-                DecodingError.Context(
-                    codingPath: [],
-                    debugDescription: "Invalid training line created_at"
-                )
-            )
-        }
-        return WorkoutLine(
-            id: id,
-            exerciseID: exercise_id,
-            exerciseName: exercise_name,
-            amount: amount,
-            unit: decodedUnit,
-            createdAt: createdAt
-        )
-    }
-}
-
-private struct HiddenSupabaseTrainingDayRow: Decodable {
-    let day_id: String
-    let day_start: String
-    let note: String
-    let lines: [HiddenSupabaseTrainingLineDTO]
-    let updated_at: String
-
-    func asDay() throws -> WorkoutDay {
-        guard let dayStart = HiddenSupabaseDateFormatter.date(from: day_start),
-              let updatedAt = HiddenSupabaseDateFormatter.date(from: updated_at) else {
-            throw DecodingError.dataCorrupted(
-                DecodingError.Context(
-                    codingPath: [],
-                    debugDescription: "Invalid training day timestamp"
-                )
-            )
-        }
-        let noteValue = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        let decodedLines = try lines.map { try $0.asLine() }
-        return WorkoutDay(
-            id: day_id,
-            dayStart: dayStart,
-            lines: decodedLines,
-            note: noteValue.isEmpty ? nil : note,
-            updatedAt: updatedAt
-        )
-    }
-}
-
-private struct HiddenSupabaseTrainingDayPayload: Encodable {
-    let day_id: String
-    let day_start: String
-    let note: String
-    let lines: [HiddenSupabaseTrainingLineDTO]
-    let updated_at: String
-
-    init(day: WorkoutDay) {
-        day_id = day.id
-        day_start = HiddenSupabaseDateFormatter.string(from: day.dayStart)
-        note = day.note ?? ""
-        lines = day.lines.map(HiddenSupabaseTrainingLineDTO.init(line:))
-        updated_at = HiddenSupabaseDateFormatter.string(from: day.updatedAt)
     }
 }
 
@@ -1405,39 +1291,6 @@ actor HiddenSupabaseService {
         _ = try await performDataRequest(request)
     }
 
-    func fetchTrainingDays(expectedUserID: UUID) async throws -> [WorkoutDay] {
-        let request = try await authorizedRESTRequest(
-            path: "/rest/v1/training_log_days",
-            method: "GET",
-            queryItems: [
-                URLQueryItem(name: "select", value: "*"),
-                URLQueryItem(name: "order", value: "updated_at.desc")
-            ],
-            expectedUserID: expectedUserID
-        )
-        let data = try await performDataRequest(request)
-        let rows = try JSONDecoder().decode([HiddenSupabaseTrainingDayRow].self, from: data)
-        return try rows.map { try $0.asDay() }
-    }
-
-    func upsertTrainingDays(
-        _ days: [WorkoutDay],
-        expectedUserID: UUID
-    ) async throws {
-        guard !days.isEmpty else { return }
-        try await upsertTrainingDaysPayload(
-            days.map(HiddenSupabaseTrainingDayPayload.init(day:)),
-            expectedUserID: expectedUserID
-        )
-    }
-
-    func upsertTrainingDay(_ day: WorkoutDay, expectedUserID: UUID) async throws {
-        try await upsertTrainingDaysPayload(
-            [HiddenSupabaseTrainingDayPayload(day: day)],
-            expectedUserID: expectedUserID
-        )
-    }
-
     func fetchExpenseMonthlyClaims(expectedUserID: UUID) async throws -> [MonthlyExpenseClaim] {
         let request = try await authorizedRESTRequest(
             path: "/rest/v1/expense_monthly_claims",
@@ -1621,24 +1474,6 @@ actor HiddenSupabaseService {
             expectedUserID: expectedUserID
         )
 
-        _ = try await performDataRequest(request)
-    }
-
-    private func upsertTrainingDaysPayload(
-        _ payload: [HiddenSupabaseTrainingDayPayload],
-        expectedUserID: UUID
-    ) async throws {
-        let body = try JSONEncoder().encode(payload)
-        let request = try await authorizedRESTRequest(
-            path: "/rest/v1/training_log_days",
-            method: "POST",
-            queryItems: [
-                URLQueryItem(name: "on_conflict", value: "user_id,day_id")
-            ],
-            body: body,
-            prefer: "resolution=merge-duplicates,missing=default,return=minimal",
-            expectedUserID: expectedUserID
-        )
         _ = try await performDataRequest(request)
     }
 

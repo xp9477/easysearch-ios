@@ -43,11 +43,8 @@
 		A26DF3D5B85340C77E3F4D8F /* ESGestureMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EBDFADB034D60847F5EBC5 /* ESGestureMotion.swift */; };
 		D6EE2B6924FDC2E8D749EAFA /* AppGroupStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D162DF46FC74A1346E743D8B /* AppGroupStorage.swift */; };
 		D00D9A381C53C800921C6BAC /* ExpenseAssistantMarkOverdueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4646F906A597F1920A4801F6 /* ExpenseAssistantMarkOverdueTests.swift */; };
-		4B340B0FC56B67FCC38D8CB1 /* TrainingLogRepeatWorkoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 409E3F66D770693C4E471DC9 /* TrainingLogRepeatWorkoutTests.swift */; };
 		06DCDABF4557789B9FBF046F /* CurrencyFeature.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CBEB7492C5DED403E3AAAB4 /* CurrencyFeature.swift */; };
-		331AB74744F432C47AD1BFB6 /* SearchEngineUsageStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5FBB6B3F3C019DD9B453577 /* SearchEngineUsageStoreTests.swift */; };
 		BA2CB1D6A65F89117084ADF7 /* AppShortcutRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A450D1ECB108220409C6CCD8 /* AppShortcutRouter.swift */; };
-		21DEA2D2748C6A24AA8A6FD1 /* SearchEngineUsageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C029CE55AD0421092BCC4806 /* SearchEngineUsageStore.swift */; };
 		A10000000000000000000001 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000101 /* KeychainStore.swift */; };
 		A10000000000000000000003 /* CloudSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000103 /* CloudSyncService.swift */; };
 		A10000000000000000000004 /* CloudSyncViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000104 /* CloudSyncViewModel.swift */; };
@@ -79,8 +76,6 @@
 		F40000000000000000000017 /* WebDAVPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000120 /* WebDAVPreviewView.swift */; };
 		F40000000000000000000018 /* WebDAVItemDetailsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000121 /* WebDAVItemDetailsView.swift */; };
 		F40000000000000000000019 /* WebDAVStreamResourceLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000122 /* WebDAVStreamResourceLoader.swift */; };
-		F30000000000000000000001 /* SearchEngineIconCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000101 /* SearchEngineIconCache.swift */; };
-		F30000000000000000000002 /* SearchEngineIconCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F30000000000000000000102 /* SearchEngineIconCacheTests.swift */; };
 		E800000000000000000000001 /* EasySearchUIComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E800000000000000000000101 /* EasySearchUIComponents.swift */; };
 		D2A000000000000000000016 /* HiddenJavDBViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000116 /* HiddenJavDBViewModel.swift */; };
 		D2A000000000000000000015 /* HiddenJavDBSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000115 /* HiddenJavDBSettings.swift */; };
@@ -88,7 +83,6 @@
 		D2A000000000000000000013 /* Hidden4KHDViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000113 /* Hidden4KHDViewModel.swift */; };
 		D2A000000000000000000011 /* HiddenImagePipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000111 /* HiddenImagePipeline.swift */; };
 		D2A000000000000000000012 /* HiddenPlaybackThumbnailPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000112 /* HiddenPlaybackThumbnailPipeline.swift */; };
-		E200000000000000000000002 /* SearchViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E200000000000000000000102 /* SearchViewModelTests.swift */; };
 		E200000000000000000000003 /* DashboardParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E200000000000000000000103 /* DashboardParserTests.swift */; };
 		F200000000000000000000001 /* UTTrackerMonthSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F200000000000000000000101 /* UTTrackerMonthSummaryTests.swift */; };
 		D2A000000000000000000006 /* HiddenSpaceCoreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000106 /* HiddenSpaceCoreViews.swift */; };
@@ -102,20 +96,13 @@
 		C800000000000000000000004 /* CurrencyConverterViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800000000000000000000104 /* CurrencyConverterViewModelTests.swift */; };
 		C800000000000000000000005 /* ExchangeRateServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800000000000000000000105 /* ExchangeRateServiceTests.swift */; };
 		08F64AB6A4B3B085A9FDDA21 /* AppFeature.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7776F48C8127AD4F470DB7EF /* AppFeature.swift */; };
-		45B8F0995303899D66B4CFFF /* EasySearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D66418FE785F8E727F9BAE4 /* EasySearchView.swift */; };
-		51CC8897363EE934F77838D5 /* SearchBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2376609760E7B3F32B6F9FD /* SearchBar.swift */; };
 		683A685A33F3D4FF8465BC10 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F142A2111DC88139890E4CC /* DashboardView.swift */; };
 		689CF6B202785041EFC90676 /* EasySearchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5166978A4A4BE388668D0139 /* EasySearchApp.swift */; };
-		72DB17919586AA7269F7BCB2 /* SearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E53A9599509BBCA5DB03ABC4 /* SearchViewModel.swift */; };
 		8201BB664FA9082DDB04AF65 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D736F78B02EC6C18E86147F2 /* XCTest.framework */; };
 		8AFD20AC531C4A867E1490CE /* FeatureRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3533C5449EDD66685F0582EE /* FeatureRegistry.swift */; };
-		A041D1E79D1248AD59FEB7A8 /* SearchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E97BF05A1233442C2B30768 /* SearchEngine.swift */; };
 		A1000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A2000009 /* Assets.xcassets */; };
-		A1000010 /* search-engines.json in Resources */ = {isa = PBXBuildFile; fileRef = A2000010 /* search-engines.json */; };
-		A35591F7C8AD2C96DD95006F /* EngineGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A0697B7D17CAD38D2E763F4 /* EngineGridView.swift */; };
 		BA0E54A01A17C1BBEDEF6FCF /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD2DDB34B07E1AF3F585243D /* SettingsView.swift */; };
 		E300000000000000000000001 /* AppUpdateService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E300000000000000000000101 /* AppUpdateService.swift */; };
-		CC969EB33B7401F02D4A2B62 /* EasySearchFeature.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FA114C3137BB97879C05067 /* EasySearchFeature.swift */; };
 		D1A000000000000000000001 /* UTEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000101 /* UTEntry.swift */; };
 		D1A000000000000000000002 /* UTTrackerViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000102 /* UTTrackerViewModel.swift */; };
 		D1A000000000000000000003 /* UTTrackerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A000000000000000000103 /* UTTrackerView.swift */; };
@@ -142,12 +129,6 @@
 		E100000000000000000000006 /* ExpenseAssistantView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E100000000000000000000106 /* ExpenseAssistantView.swift */; };
 		E100000000000000000000007 /* ExpenseAssistantTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E100000000000000000000107 /* ExpenseAssistantTests.swift */; };
 		E362E51FD8833EE073E17BDE /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DE58CC4FBE5DDA9B8E6C8416 /* Foundation.framework */; };
-		FE398CDB8405CA4107E65C61 /* CategoryTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 795E17200E5B98842C811DAF /* CategoryTabBar.swift */; };
-		F50000000000000000000001 /* TrainingLogFeature.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000101 /* TrainingLogFeature.swift */; };
-		F50000000000000000000002 /* TrainingLogModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000102 /* TrainingLogModels.swift */; };
-		F50000000000000000000003 /* TrainingLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000103 /* TrainingLogStore.swift */; };
-		F50000000000000000000004 /* TrainingLogViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000104 /* TrainingLogViewModel.swift */; };
-		F50000000000000000000005 /* TrainingLogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50000000000000000000105 /* TrainingLogView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -227,11 +208,8 @@
 		84EBDFADB034D60847F5EBC5 /* ESGestureMotion.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ESGestureMotion.swift; path = EasySearch/Core/UIComponents/ESGestureMotion.swift; sourceTree = SOURCE_ROOT; };
 		D162DF46FC74A1346E743D8B /* AppGroupStorage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppGroupStorage.swift; path = EasySearch/Core/Architecture/AppGroupStorage.swift; sourceTree = SOURCE_ROOT; };
 		4646F906A597F1920A4801F6 /* ExpenseAssistantMarkOverdueTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpenseAssistantMarkOverdueTests.swift; path = EasySearchTests/ExpenseAssistantMarkOverdueTests.swift; sourceTree = SOURCE_ROOT; };
-		409E3F66D770693C4E471DC9 /* TrainingLogRepeatWorkoutTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingLogRepeatWorkoutTests.swift; path = EasySearchTests/TrainingLogRepeatWorkoutTests.swift; sourceTree = SOURCE_ROOT; };
 		3CBEB7492C5DED403E3AAAB4 /* CurrencyFeature.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CurrencyFeature.swift; path = EasySearch/Features/Utilities/CurrencyFeature.swift; sourceTree = SOURCE_ROOT; };
-		F5FBB6B3F3C019DD9B453577 /* SearchEngineUsageStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SearchEngineUsageStoreTests.swift; path = EasySearchTests/SearchEngineUsageStoreTests.swift; sourceTree = SOURCE_ROOT; };
 		A450D1ECB108220409C6CCD8 /* AppShortcutRouter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppShortcutRouter.swift; path = EasySearch/App/AppShortcutRouter.swift; sourceTree = SOURCE_ROOT; };
-		C029CE55AD0421092BCC4806 /* SearchEngineUsageStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SearchEngineUsageStore.swift; path = EasySearch/Features/EasySearch/Models/SearchEngineUsageStore.swift; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000101 /* KeychainStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = KeychainStore.swift; path = EasySearch/Core/Security/KeychainStore.swift; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000103 /* CloudSyncService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CloudSyncService.swift; path = EasySearch/Core/CloudSync/CloudSyncService.swift; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000104 /* CloudSyncViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CloudSyncViewModel.swift; path = EasySearch/Core/CloudSync/CloudSyncViewModel.swift; sourceTree = SOURCE_ROOT; };
@@ -266,12 +244,9 @@
 		F40000000000000000000120 /* WebDAVPreviewView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WebDAVPreviewView.swift; path = EasySearch/Features/WebDAV/Views/WebDAVPreviewView.swift; sourceTree = SOURCE_ROOT; };
 		F40000000000000000000121 /* WebDAVItemDetailsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WebDAVItemDetailsView.swift; path = EasySearch/Features/WebDAV/Views/WebDAVItemDetailsView.swift; sourceTree = SOURCE_ROOT; };
 		F40000000000000000000122 /* WebDAVStreamResourceLoader.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WebDAVStreamResourceLoader.swift; path = EasySearch/Features/WebDAV/Services/WebDAVStreamResourceLoader.swift; sourceTree = SOURCE_ROOT; };
-		F30000000000000000000101 /* SearchEngineIconCache.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SearchEngineIconCache.swift; path = EasySearch/Features/EasySearch/Models/SearchEngineIconCache.swift; sourceTree = SOURCE_ROOT; };
-		F30000000000000000000102 /* SearchEngineIconCacheTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SearchEngineIconCacheTests.swift; sourceTree = "<group>"; };
 		E800000000000000000000101 /* EasySearchUIComponents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EasySearchUIComponents.swift; path = EasySearch/Core/UIComponents/EasySearchUIComponents.swift; sourceTree = SOURCE_ROOT; };
 		D2A000000000000000000111 /* HiddenImagePipeline.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HiddenImagePipeline.swift; path = EasySearch/Features/Dashboard/Views/HiddenImagePipeline.swift; sourceTree = SOURCE_ROOT; };
 		D2A000000000000000000112 /* HiddenPlaybackThumbnailPipeline.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HiddenPlaybackThumbnailPipeline.swift; path = EasySearch/Features/Dashboard/Views/HiddenPlaybackThumbnailPipeline.swift; sourceTree = SOURCE_ROOT; };
-		E200000000000000000000102 /* SearchViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SearchViewModelTests.swift; sourceTree = "<group>"; };
 		E200000000000000000000103 /* DashboardParserTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DashboardParserTests.swift; sourceTree = "<group>"; };
 		F200000000000000000000101 /* UTTrackerMonthSummaryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UTTrackerMonthSummaryTests.swift; sourceTree = "<group>"; };
 		D2A000000000000000000106 /* HiddenSpaceCoreViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HiddenSpaceCoreViews.swift; path = EasySearch/Features/Dashboard/Views/HiddenSpaceCoreViews.swift; sourceTree = SOURCE_ROOT; };
@@ -290,17 +265,10 @@
 		C800000000000000000000104 /* CurrencyConverterViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CurrencyConverterViewModelTests.swift; sourceTree = "<group>"; };
 		C800000000000000000000105 /* ExchangeRateServiceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ExchangeRateServiceTests.swift; sourceTree = "<group>"; };
 		3533C5449EDD66685F0582EE /* FeatureRegistry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FeatureRegistry.swift; path = EasySearch/Core/Architecture/FeatureRegistry.swift; sourceTree = SOURCE_ROOT; };
-		3FA114C3137BB97879C05067 /* EasySearchFeature.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EasySearchFeature.swift; path = EasySearch/Features/EasySearch/EasySearchFeature.swift; sourceTree = SOURCE_ROOT; };
 		5166978A4A4BE388668D0139 /* EasySearchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EasySearchApp.swift; path = EasySearch/App/EasySearchApp.swift; sourceTree = SOURCE_ROOT; };
 		7776F48C8127AD4F470DB7EF /* AppFeature.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppFeature.swift; path = EasySearch/Core/Architecture/AppFeature.swift; sourceTree = SOURCE_ROOT; };
-		795E17200E5B98842C811DAF /* CategoryTabBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CategoryTabBar.swift; path = EasySearch/Features/EasySearch/Views/CategoryTabBar.swift; sourceTree = SOURCE_ROOT; };
-		7E97BF05A1233442C2B30768 /* SearchEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SearchEngine.swift; path = EasySearch/Features/EasySearch/Models/SearchEngine.swift; sourceTree = SOURCE_ROOT; };
-		8A0697B7D17CAD38D2E763F4 /* EngineGridView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EngineGridView.swift; path = EasySearch/Features/EasySearch/Views/EngineGridView.swift; sourceTree = SOURCE_ROOT; };
-		9D66418FE785F8E727F9BAE4 /* EasySearchView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EasySearchView.swift; path = EasySearch/Features/EasySearch/Views/EasySearchView.swift; sourceTree = SOURCE_ROOT; };
 		A2000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		A2000010 /* search-engines.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "search-engines.json"; sourceTree = "<group>"; };
 		A3000000 /* EasySearch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EasySearch.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		C2376609760E7B3F32B6F9FD /* SearchBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SearchBar.swift; path = EasySearch/Features/EasySearch/Views/SearchBar.swift; sourceTree = SOURCE_ROOT; };
 		CC601343648B48283FAC97DF /* EasySearchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EasySearchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D1A000000000000000000101 /* UTEntry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = UTEntry.swift; path = EasySearch/Features/UTTracker/Models/UTEntry.swift; sourceTree = SOURCE_ROOT; };
 		D1A000000000000000000102 /* UTTrackerViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = UTTrackerViewModel.swift; path = EasySearch/Features/UTTracker/ViewModels/UTTrackerViewModel.swift; sourceTree = SOURCE_ROOT; };
@@ -331,12 +299,6 @@
 		DD2DDB34B07E1AF3F585243D /* SettingsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SettingsView.swift; path = EasySearch/Features/Settings/Views/SettingsView.swift; sourceTree = SOURCE_ROOT; };
 		E300000000000000000000101 /* AppUpdateService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppUpdateService.swift; path = EasySearch/Features/Settings/Services/AppUpdateService.swift; sourceTree = SOURCE_ROOT; };
 		DE58CC4FBE5DDA9B8E6C8416 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
-		E53A9599509BBCA5DB03ABC4 /* SearchViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SearchViewModel.swift; path = EasySearch/Features/EasySearch/ViewModels/SearchViewModel.swift; sourceTree = SOURCE_ROOT; };
-		F50000000000000000000101 /* TrainingLogFeature.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingLogFeature.swift; path = EasySearch/Features/TrainingLog/TrainingLogFeature.swift; sourceTree = SOURCE_ROOT; };
-		F50000000000000000000102 /* TrainingLogModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingLogModels.swift; path = EasySearch/Features/TrainingLog/Models/TrainingLogModels.swift; sourceTree = SOURCE_ROOT; };
-		F50000000000000000000103 /* TrainingLogStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingLogStore.swift; path = EasySearch/Features/TrainingLog/Models/TrainingLogStore.swift; sourceTree = SOURCE_ROOT; };
-		F50000000000000000000104 /* TrainingLogViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingLogViewModel.swift; path = EasySearch/Features/TrainingLog/ViewModels/TrainingLogViewModel.swift; sourceTree = SOURCE_ROOT; };
-		F50000000000000000000105 /* TrainingLogView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrainingLogView.swift; path = EasySearch/Features/TrainingLog/Views/TrainingLogView.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -441,17 +403,6 @@
 			sourceTree = "<group>";
 		};
 		
-		214A4883BB1976CD8E3A4676 /* EasySearch */ = {
-			isa = PBXGroup;
-			children = (
-				3FA114C3137BB97879C05067 /* EasySearchFeature.swift */,
-				449D8AD720F0C2F175FC2076 /* Models */,
-				2EBBB262442174C005F11C85 /* ViewModels */,
-				8D9943CCA7202BDADB97664D /* Views */,
-			);
-			name = EasySearch;
-			sourceTree = "<group>";
-		};
 		2387C38094A7646C59A5C931 /* iOS */ = {
 			isa = PBXGroup;
 			children = (
@@ -459,24 +410,6 @@
 				D736F78B02EC6C18E86147F2 /* XCTest.framework */,
 			);
 			name = iOS;
-			sourceTree = "<group>";
-		};
-		2EBBB262442174C005F11C85 /* ViewModels */ = {
-			isa = PBXGroup;
-			children = (
-				E53A9599509BBCA5DB03ABC4 /* SearchViewModel.swift */,
-			);
-			path = ViewModels;
-			sourceTree = "<group>";
-		};
-		449D8AD720F0C2F175FC2076 /* Models */ = {
-			isa = PBXGroup;
-			children = (
-				C029CE55AD0421092BCC4806 /* SearchEngineUsageStore.swift */,
-				7E97BF05A1233442C2B30768 /* SearchEngine.swift */,
-				F30000000000000000000101 /* SearchEngineIconCache.swift */,
-			);
-			path = Models;
 			sourceTree = "<group>";
 		};
 		51D1A4B114AD7B94AC04D42D /* Views */ = {
@@ -507,17 +440,6 @@
 			children = (
 			);
 			path = Extensions;
-			sourceTree = "<group>";
-		};
-		8D9943CCA7202BDADB97664D /* Views */ = {
-			isa = PBXGroup;
-			children = (
-				795E17200E5B98842C811DAF /* CategoryTabBar.swift */,
-				9D66418FE785F8E727F9BAE4 /* EasySearchView.swift */,
-				8A0697B7D17CAD38D2E763F4 /* EngineGridView.swift */,
-				C2376609760E7B3F32B6F9FD /* SearchBar.swift */,
-			);
-			name = Views;
 			sourceTree = "<group>";
 		};
 		C800000000000000000000200 /* CurrencyConverter */ = {
@@ -578,7 +500,6 @@
 		A5000005 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				A2000010 /* search-engines.json */,
 				F60000000000000000000100 /* ExternalStorageLicenses.txt */,
 			);
 			path = Resources;
@@ -602,16 +523,12 @@
 				475B36C140343A7D8EC9816F /* QingLongCredentialSecurityTests.swift */,
 				97DE174DF032B26557966A53 /* AppGroupRollbackTests.swift */,
 				4646F906A597F1920A4801F6 /* ExpenseAssistantMarkOverdueTests.swift */,
-				409E3F66D770693C4E471DC9 /* TrainingLogRepeatWorkoutTests.swift */,
-				F5FBB6B3F3C019DD9B453577 /* SearchEngineUsageStoreTests.swift */,
 				F40000000000000000000114 /* WebDAVClientTests.swift */,
 				F40000000000000000000125 /* ExternalStorageTests.swift */,
 				F60000000000000000000126 /* ExternalStorageProviderTests.swift */,
-				F30000000000000000000102 /* SearchEngineIconCacheTests.swift */,
 				E100000000000000000000107 /* ExpenseAssistantTests.swift */,
 				C800000000000000000000104 /* CurrencyConverterViewModelTests.swift */,
 				C800000000000000000000105 /* ExchangeRateServiceTests.swift */,
-				E200000000000000000000102 /* SearchViewModelTests.swift */,
 				E200000000000000000000103 /* DashboardParserTests.swift */,
 				F200000000000000000000101 /* UTTrackerMonthSummaryTests.swift */,
 			);
@@ -652,11 +569,9 @@
 			isa = PBXGroup;
 			children = (
 				CD7CFE82B7B0EDACEF2A77A2 /* Dashboard */,
-				214A4883BB1976CD8E3A4676 /* EasySearch */,
 				E100000000000000000000201 /* ExpenseAssistant */,
 				6454E79B9B44E6FA2F45817D /* Settings */,
 				D1A000000000000000000201 /* UTTracker */,
-				F50000000000000000000201 /* TrainingLog */,
 				D400000000000000000000201 /* QingLong */,
 				F40000000000000000000201 /* WebDAV */,
 				F60000000000000000000201 /* ExternalStorage */,
@@ -894,42 +809,6 @@
 			path = EasySearchShare;
 			sourceTree = "<group>";
 		};
-		F50000000000000000000201 /* TrainingLog */ = {
-			isa = PBXGroup;
-			children = (
-				F50000000000000000000202 /* Models */,
-				F50000000000000000000203 /* ViewModels */,
-				F50000000000000000000204 /* Views */,
-				F50000000000000000000101 /* TrainingLogFeature.swift */,
-			);
-			path = TrainingLog;
-			sourceTree = "<group>";
-		};
-		F50000000000000000000202 /* Models */ = {
-			isa = PBXGroup;
-			children = (
-				F50000000000000000000102 /* TrainingLogModels.swift */,
-				F50000000000000000000103 /* TrainingLogStore.swift */,
-			);
-			path = Models;
-			sourceTree = "<group>";
-		};
-		F50000000000000000000203 /* ViewModels */ = {
-			isa = PBXGroup;
-			children = (
-				F50000000000000000000104 /* TrainingLogViewModel.swift */,
-			);
-			path = ViewModels;
-			sourceTree = "<group>";
-		};
-		F50000000000000000000204 /* Views */ = {
-			isa = PBXGroup;
-			children = (
-				F50000000000000000000105 /* TrainingLogView.swift */,
-			);
-			path = Views;
-			sourceTree = "<group>";
-		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -1115,7 +994,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000009 /* Assets.xcassets in Resources */,
-				A1000010 /* search-engines.json in Resources */,
 				F60000000000000000000001 /* ExternalStorageLicenses.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1218,14 +1096,10 @@
 				BFB71BF68E226A42025894A9 /* QingLongCredentialSecurityTests.swift in Sources */,
 				EAB98EB26926E8A98CF274C5 /* AppGroupRollbackTests.swift in Sources */,
 				D00D9A381C53C800921C6BAC /* ExpenseAssistantMarkOverdueTests.swift in Sources */,
-				4B340B0FC56B67FCC38D8CB1 /* TrainingLogRepeatWorkoutTests.swift in Sources */,
-				331AB74744F432C47AD1BFB6 /* SearchEngineUsageStoreTests.swift in Sources */,
 				F40000000000000000000011 /* WebDAVClientTests.swift in Sources */,
-				F30000000000000000000002 /* SearchEngineIconCacheTests.swift in Sources */,
 				E100000000000000000000007 /* ExpenseAssistantTests.swift in Sources */,
 				C800000000000000000000004 /* CurrencyConverterViewModelTests.swift in Sources */,
 				C800000000000000000000005 /* ExchangeRateServiceTests.swift in Sources */,
-				E200000000000000000000002 /* SearchViewModelTests.swift in Sources */,
 				E200000000000000000000003 /* DashboardParserTests.swift in Sources */,
 				F200000000000000000000001 /* UTTrackerMonthSummaryTests.swift in Sources */,
 			);
@@ -1250,7 +1124,6 @@
 				D6EE2B6924FDC2E8D749EAFA /* AppGroupStorage.swift in Sources */,
 				06DCDABF4557789B9FBF046F /* CurrencyFeature.swift in Sources */,
 				BA2CB1D6A65F89117084ADF7 /* AppShortcutRouter.swift in Sources */,
-				21DEA2D2748C6A24AA8A6FD1 /* SearchEngineUsageStore.swift in Sources */,
 				A10000000000000000000001 /* KeychainStore.swift in Sources */,
 				A10000000000000000000003 /* CloudSyncService.swift in Sources */,
 				A10000000000000000000004 /* CloudSyncViewModel.swift in Sources */,
@@ -1280,20 +1153,12 @@
 				F40000000000000000000019 /* WebDAVStreamResourceLoader.swift in Sources */,
 				F40000000000000000000007 /* ShareInboxStore.swift in Sources */,
 				F40000000000000000000008 /* IncomingShareActionsView.swift in Sources */,
-				F30000000000000000000001 /* SearchEngineIconCache.swift in Sources */,
 				08F64AB6A4B3B085A9FDDA21 /* AppFeature.swift in Sources */,
 				E800000000000000000000001 /* EasySearchUIComponents.swift in Sources */,
 				8AFD20AC531C4A867E1490CE /* FeatureRegistry.swift in Sources */,
 				689CF6B202785041EFC90676 /* EasySearchApp.swift in Sources */,
 				BA0E54A01A17C1BBEDEF6FCF /* SettingsView.swift in Sources */,
 				E300000000000000000000001 /* AppUpdateService.swift in Sources */,
-				72DB17919586AA7269F7BCB2 /* SearchViewModel.swift in Sources */,
-				CC969EB33B7401F02D4A2B62 /* EasySearchFeature.swift in Sources */,
-				A041D1E79D1248AD59FEB7A8 /* SearchEngine.swift in Sources */,
-				FE398CDB8405CA4107E65C61 /* CategoryTabBar.swift in Sources */,
-				A35591F7C8AD2C96DD95006F /* EngineGridView.swift in Sources */,
-				51CC8897363EE934F77838D5 /* SearchBar.swift in Sources */,
-				45B8F0995303899D66B4CFFF /* EasySearchView.swift in Sources */,
 				D2A000000000000000000001 /* CloudSyncCoordinator.swift in Sources */,
 				683A685A33F3D4FF8465BC10 /* DashboardView.swift in Sources */,
 				D2A000000000000000000006 /* HiddenSpaceCoreViews.swift in Sources */,
@@ -1314,11 +1179,6 @@
 				D1A000000000000000000002 /* UTTrackerViewModel.swift in Sources */,
 				D1A000000000000000000003 /* UTTrackerView.swift in Sources */,
 				D1A000000000000000000004 /* UTTrackerFeature.swift in Sources */,
-				F50000000000000000000001 /* TrainingLogFeature.swift in Sources */,
-				F50000000000000000000002 /* TrainingLogModels.swift in Sources */,
-				F50000000000000000000003 /* TrainingLogStore.swift in Sources */,
-				F50000000000000000000004 /* TrainingLogViewModel.swift in Sources */,
-				F50000000000000000000005 /* TrainingLogView.swift in Sources */,
 				D1A000000000000000000005 /* UTNotificationManager.swift in Sources */,
 				E100000000000000000000001 /* ExpenseAssistantFeature.swift in Sources */,
 				E100000000000000000000002 /* ExpenseAssistantModels.swift in Sources */,
@@ -1380,7 +1240,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.easysearch.xp9477.FileProvider;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1408,7 +1268,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.easysearch.xp9477.FileProvider;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1436,7 +1296,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.easysearch.xp9477.share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1464,7 +1324,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.easysearch.xp9477.share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1634,7 +1494,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = EasySearch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = EasySearch;
+				INFOPLIST_KEY_CFBundleDisplayName = Orbit;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -1642,7 +1502,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.easysearch.xp9477;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -1668,7 +1528,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = EasySearch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = EasySearch;
+				INFOPLIST_KEY_CFBundleDisplayName = Orbit;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -1676,7 +1536,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.1;
+				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.easysearch.xp9477;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

@@ -6,7 +6,7 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>EasySearch 文件</string>
+			<string>Orbit 文件</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>LSHandlerRank</key>
@@ -21,14 +21,6 @@
 	<array>
 		<dict>
 			<key>UIApplicationShortcutItemType</key>
-			<string>com.easysearch.shortcut.search</string>
-			<key>UIApplicationShortcutItemTitle</key>
-			<string>搜索</string>
-			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>magnifyingglass</string>
-		</dict>
-		<dict>
-			<key>UIApplicationShortcutItemType</key>
 			<string>com.easysearch.shortcut.ut</string>
 			<key>UIApplicationShortcutItemTitle</key>
 			<string>UT 快记</string>
@@ -37,19 +29,27 @@
 		</dict>
 		<dict>
 			<key>UIApplicationShortcutItemType</key>
-			<string>com.easysearch.shortcut.training</string>
+			<string>com.easysearch.shortcut.expense</string>
 			<key>UIApplicationShortcutItemTitle</key>
-			<string>训练打卡</string>
+			<string>报销助手</string>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>flame</string>
+			<string>receipt</string>
 		</dict>
 		<dict>
 			<key>UIApplicationShortcutItemType</key>
-			<string>com.easysearch.shortcut.expense</string>
+			<string>com.easysearch.shortcut.storage</string>
 			<key>UIApplicationShortcutItemTitle</key>
-			<string>报销</string>
+			<string>外置存储</string>
 			<key>UIApplicationShortcutItemIconSymbolName</key>
-			<string>receipt</string>
+			<string>externaldrive.fill</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.easysearch.shortcut.qinglong</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>青龙管理</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>server.rack</string>
 		</dict>
 	</array>
 	<key>CFBundleURLTypes</key>
@@ -72,19 +72,6 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于在局域网中发现并访问 WebDAV 与 SMB 外部存储服务器及文件共享。</string>
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>xhsdiscover</string>
-		<string>snssdk1128</string>
-		<string>bilibili</string>
-		<string>chatgpt</string>
-		<string>deepseek-chat</string>
-		<string>taobao</string>
-		<string>openjd</string>
-		<string>pinduoduo</string>
-		<string>fleamarket</string>
-		<string>itmss</string>
-	</array>
 	<key>SUPABASE_PUBLISHABLE_KEY</key>
 	<string>$(SUPABASE_PUBLISHABLE_KEY)</string>
 	<key>SUPABASE_SCHEMA</key>
