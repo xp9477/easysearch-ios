@@ -22,11 +22,13 @@ struct SettingsView: View {
                 Section("账户") {
                     NavigationLink(value: SettingsRoute.cloudSync) {
                         ESNavigationRow(
-                            title: "云端同步", icon: "icloud.fill", color: .blue,
+                            title: "云端同步", icon: "icloud.fill", color: ESUI.sage,
                             status: cloudStatus, needsAttention: cloudViewModel.isCloudIdentityMismatch
                         )
                     }
                 }
+                .listRowBackground(ESUI.surface)
+                .listRowSeparatorTint(ESUI.hairline)
 
                 Section("模块") {
                     moduleLink("UT 记录", icon: "chart.bar.doc.horizontal", id: "uttracker", route: .utTracker, permissionsOnly: true)
@@ -34,17 +36,23 @@ struct SettingsView: View {
                     moduleLink("青龙管理", icon: "server.rack", id: "qinglong-management", route: .qingLong)
                     moduleLink("外置存储", icon: "externaldrive.fill", id: "webdav", route: .webDAV)
                 }
+                .listRowBackground(ESUI.surface)
+                .listRowSeparatorTint(ESUI.hairline)
 
                 Section("应用") {
                     NavigationLink(value: SettingsRoute.softwareUpdate) {
                         ESNavigationRow(
-                            title: "软件更新", icon: "arrow.clockwise", color: .blue,
+                            title: "软件更新", icon: "arrow.clockwise", color: ESUI.inkPrimary,
                             status: appUpdateService.currentVersionLabel
                         )
                     }
                 }
+                .listRowBackground(ESUI.surface)
+                .listRowSeparatorTint(ESUI.hairline)
             }
             .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .esScreenBackground()
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -120,6 +128,8 @@ private struct SoftwareUpdateView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .esScreenBackground()
         .navigationTitle("软件更新")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { isVisible = true }
@@ -213,7 +223,7 @@ private struct SoftwareUpdateView: View {
             }
         }
         .buttonStyle(.borderedProminent)
-        .tint(ESUI.primaryActionFill)
+        .tint(ESUI.inkPrimary)
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
     }

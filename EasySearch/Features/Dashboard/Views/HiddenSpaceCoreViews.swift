@@ -33,37 +33,45 @@ struct HiddenSpaceView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: ESUI.sectionSpacing) {
-                NavigationLink(value: HiddenSpaceRoute.fourKHD) {
-                    hiddenEntryCard(
-                        title: "4khd",
-                        summary: "随机封面、专辑与喜欢",
-                        systemImage: "photo.stack",
-                        featureID: "hidden-space",
-                        badges: [
-                            "\(fourKHDFavoritesCount) 喜欢"
-                        ]
-                    )
-                }
-                .buttonStyle(ESCardButtonStyle())
+            VStack(alignment: .leading, spacing: ESUI.Space.lg) {
+                VStack(spacing: 0) {
+                    NavigationLink(value: HiddenSpaceRoute.fourKHD) {
+                        hiddenMonolithRow(
+                            title: "4khd",
+                            summary: "随机封面、专辑与喜欢",
+                            systemImage: "photo.stack",
+                            metrics: "\(fourKHDFavoritesCount) 喜欢"
+                        )
+                    }
+                    .buttonStyle(AtelierCardPressStyle())
 
-                NavigationLink(value: HiddenSpaceRoute.javDB) {
-                    hiddenEntryCard(
-                        title: "javdb",
-                        summary: "随机影片、喜欢与播放",
-                        systemImage: "film.stack",
-                        featureID: "hidden-space",
-                        badges: [
-                            "\(javDBFavoritesCount) 喜欢",
-                            "\(javDBPlaybackCount) 点位"
-                        ]
-                    )
+                    Rectangle()
+                        .fill(ESUI.hairline)
+                        .frame(height: 0.75)
+
+                    NavigationLink(value: HiddenSpaceRoute.javDB) {
+                        hiddenMonolithRow(
+                            title: "javdb",
+                            summary: "随机影片、喜欢与播放",
+                            systemImage: "film.stack",
+                            metrics: "\(javDBFavoritesCount) 喜欢 · \(javDBPlaybackCount) 点位"
+                        )
+                    }
+                    .buttonStyle(AtelierCardPressStyle())
                 }
-                .buttonStyle(ESCardButtonStyle())
+                .background(
+                    RoundedRectangle(cornerRadius: ESUI.Radius.bento, style: .continuous)
+                        .fill(ESUI.surface)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: ESUI.Radius.bento, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: ESUI.Radius.bento, style: .continuous)
+                        .strokeBorder(ESUI.hairline, lineWidth: 0.75)
+                )
             }
             .padding(.horizontal, ESUI.screenHorizontalPadding)
-            .padding(.top, ESUI.Space.md)
-            .padding(.bottom, ESUI.Space.lg)
+            .padding(.top, ESUI.Space.sm)
+            .padding(.bottom, ESUI.Space.xxl)
         }
         .esScreenBackground()
         .navigationTitle("隐藏空间")
@@ -77,51 +85,40 @@ struct HiddenSpaceView: View {
         }
     }
 
-    private func hiddenEntryCard(
+    private func hiddenMonolithRow(
         title: String,
         summary: String,
         systemImage: String,
-        featureID: String,
-        badges: [String],
-        footer: String? = nil
+        metrics: String
     ) -> some View {
-        let accent = ESUI.moduleColor(for: featureID)
-        return VStack(alignment: .leading, spacing: ESUI.Space.sm) {
-            HStack(spacing: ESUI.Space.sm) {
-                ESFeatureIcon(systemName: systemImage, color: accent, size: 44)
+        let accent = ESUI.moduleColor(for: "hidden-space")
+        return HStack(spacing: ESUI.Space.md) {
+            Image(systemName: systemImage)
+                .font(.system(size: 18, weight: .regular))
+                .foregroundStyle(accent)
+                .frame(width: 24)
 
-                VStack(alignment: .leading, spacing: ESUI.Space.xxs) {
-                    Text(title)
-                        .font(.body.weight(.bold))
-                        .foregroundStyle(.primary)
-                    Text(summary)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer(minLength: ESUI.Space.xs)
-
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
-
-            HStack(spacing: ESUI.Space.xs) {
-                ForEach(badges, id: \.self) { badge in
-                    ESStatusBadge(text: badge, tone: .accent)
-                }
-            }
-
-            if let footer, !footer.isEmpty {
-                Text(footer)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(ESUI.inkPrimary)
+                Text(summary)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .foregroundStyle(ESUI.inkSecondary)
             }
+
+            Spacer(minLength: 8)
+
+            Text(metrics)
+                .font(.caption.weight(.medium).monospacedDigit())
+                .foregroundStyle(ESUI.inkSecondary)
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(ESUI.inkTertiary)
         }
-        .esCard()
+        .padding(20)
+        .contentShape(Rectangle())
     }
 
     private func refreshSummary() {

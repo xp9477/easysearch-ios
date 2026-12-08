@@ -121,103 +121,174 @@ struct WebDAVView: View {
 
     private var configurationPrompt: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: ESUI.sectionSpacing) {
-                ESModuleHero(
-                    title: "外置存储",
-                    subtitle: "浏览 · 上传 · 下载远程文件",
-                    featureID: "webdav",
-                    systemImage: "externaldrive.fill"
-                )
+            VStack(alignment: .leading, spacing: ESUI.Space.lg) {
+                VStack(alignment: .leading, spacing: ESUI.Space.sm) {
+                    Image(systemName: "externaldrive")
+                        .font(.system(size: 24, weight: .light))
+                        .foregroundStyle(ESUI.inkSecondary)
 
-                ESInfoBanner(
-                    title: "还没有连接外置存储",
-                    message: "添加一个或多个外置存储（WebDAV / SMB）位置后，就可以浏览、上传和管理文件。",
-                    systemImage: "externaldrive.badge.questionmark",
-                    tone: .accent
-                )
+                    Text("尚未挂载外部存储")
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(ESUI.inkPrimary)
 
-                ESPrimaryCTA(title: "添加存储位置", systemImage: "plus.circle") {
+                    Text("添加 WebDAV 或 SMB 存储位置后，即可在 Orbit 中浏览、预览、下载并同步至系统「文件」。")
+                        .font(.subheadline)
+                        .foregroundStyle(ESUI.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .orbitBentoCard(padding: 22)
+
+                ESPrimaryCTA(title: "添加存储位置", systemImage: "plus") {
                     isShowingSettings = true
                 }
             }
             .padding(.horizontal, ESUI.screenHorizontalPadding)
-            .padding(.top, ESUI.Space.md)
+            .padding(.top, ESUI.Space.sm)
             .padding(.bottom, ESUI.Space.xxl)
         }
         .esScreenBackground()
     }
 
-    private var browserContent: some View {
-        List {
-            if !currentPath.isEmpty {
-                Button {
-                    currentPath = parentPath(of: currentPath)
-                } label: {
-                    Label("返回上一级", systemImage: "chevron.left")
-                }
-            }
-
-            if isLoading && items.isEmpty {
-                HStack {
-                    ProgressView()
-                    Text("正在读取目录…")
-                        .foregroundStyle(.secondary)
-                }
-            } else if visibleItems.isEmpty {
-                ESEmptyState(
-                    title: "目录为空",
-                    message: "可以使用右上角按钮上传文件。",
-                    systemImage: "folder",
-                    minHeight: 180
-                )
-            } else {
-                ForEach(visibleItems) { item in
-                    WebDAVItemRow(item: item) {
-                        open(item)
-                    }
-                    .contextMenu {
-                        Button {
-                            enqueueDownload(item)
-                        } label: {
-                            Label(item.isDirectory ? "下载文件夹" : "下载文件", systemImage: "arrow.down.circle")
-                        }
-
-                        Button {
-                            showDetails(item)
-                        } label: {
-                            Label("查看详情", systemImage: "info.circle")
-                        }
-
-                        Button {
-                            startRenaming(item)
-                        } label: {
-                            Label("重命名", systemImage: "pencil")
-                        }
-
-                        Button {
-                            startMoving(item)
-                        } label: {
-                            Label("移动到…", systemImage: "folder")
-                        }
-
-                        Divider()
-
-                        Button(role: .destructive) {
-                            prepareDeletion(item)
-                        } label: {
-                            Label("删除", systemImage: "trash")
-                        }
-                    }
-                }
-            }
+    private var pathBreadcrumbs: [(title: String, path: String)] {
+        let components = currentPath.split(separator: "/").map(String.init)
+        var result: [(title: String, path: String)] = [
+            (settingsStore.selectedLocation?.name ?? "根目录", "")
+        ]
+        var accumulated = ""
+        for part in components {
+            accumulated = accumulated.isEmpty ? part : "\(accumulated)/\(part)"
+            result.append((part, accumulated))
         }
-        .listStyle(.insetGrouped)
-        .refreshable { await reload() }
-        .overlay {
-            if isLoading && !items.isEmpty {
-                ProgressView()
-                    .padding(14)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+        return result
+    }
+
+    private var breadcrumbBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(Array(pathBreadcrumbs.enumerated()), id: \.offset) { index, crumb in
+                    if index != 0 {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(ESUI.inkTertiary)
+                    }
+                    let isLast = index == pathBreadcrumbs.count - 1
+                    Button {
+                        guard !isLast else { return }
+                        ESHaptics.selection()
+                        currentPath = crumb.path
+                    } label: {
+                        Text(crumb.title)
+                            .font(.caption.weight(isLast ? .semibold : .medium))
+                            .foregroundStyle(isLast ? ESUI.inkPrimary : ESUI.inkSecondary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(
+                                Capsule()
+                                    .fill(isLast ? ESUI.surface : ESUI.elevated)
+                            )
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(ESUI.hairline, lineWidth: 0.75)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isLast)
+                }
+            }
+            .padding(.horizontal, ESUI.screenHorizontalPadding)
+            .padding(.vertical, 8)
+        }
+    }
+
+    private var browserContent: some View {
+        VStack(spacing: 0) {
+            if !currentPath.isEmpty {
+                breadcrumbBar
+            }
+
+            List {
+                if !currentPath.isEmpty {
+                    Button {
+                        ESHaptics.selection()
+                        currentPath = parentPath(of: currentPath)
+                    } label: {
+                        Label("返回上一级", systemImage: "chevron.left")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(ESUI.inkSecondary)
+                    }
+                    .listRowBackground(ESUI.surface)
+                    .listRowSeparatorTint(ESUI.hairline)
+                }
+
+                if isLoading && items.isEmpty {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("正在读取目录…")
+                            .font(.subheadline)
+                            .foregroundStyle(ESUI.inkSecondary)
+                    }
+                    .listRowBackground(ESUI.surface)
+                } else if visibleItems.isEmpty {
+                    ESEmptyState(
+                        title: "目录为空",
+                        message: "可以使用右上角按钮上传文件。",
+                        systemImage: "folder",
+                        minHeight: 180
+                    )
+                    .listRowBackground(Color.clear)
+                } else {
+                    ForEach(visibleItems) { item in
+                        WebDAVItemRow(item: item) {
+                            open(item)
+                        }
+                        .listRowBackground(ESUI.surface)
+                        .listRowSeparatorTint(ESUI.hairline)
+                        .contextMenu {
+                            Button {
+                                enqueueDownload(item)
+                            } label: {
+                                Label(item.isDirectory ? "下载文件夹" : "下载文件", systemImage: "arrow.down.circle")
+                            }
+
+                            Button {
+                                showDetails(item)
+                            } label: {
+                                Label("查看详情", systemImage: "info.circle")
+                            }
+
+                            Button {
+                                startRenaming(item)
+                            } label: {
+                                Label("重命名", systemImage: "pencil")
+                            }
+
+                            Button {
+                                startMoving(item)
+                            } label: {
+                                Label("移动到…", systemImage: "folder")
+                            }
+
+                            Divider()
+
+                            Button(role: .destructive) {
+                                prepareDeletion(item)
+                            } label: {
+                                Label("删除", systemImage: "trash")
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .refreshable { await reload() }
+            .overlay {
+                if isLoading && !items.isEmpty {
+                    ProgressView()
+                        .padding(14)
+                        .glassEffect(.regular, in: .circle)
+                }
             }
         }
         .esScreenBackground()

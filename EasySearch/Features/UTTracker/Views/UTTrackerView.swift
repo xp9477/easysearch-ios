@@ -34,7 +34,7 @@ public struct UTTrackerView: View {
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: ESUI.sectionSpacing) {
+            VStack(alignment: .leading, spacing: ESUI.Space.lg) {
                 progressCard
                 quickLogCard
                 machineDurationCard
@@ -44,8 +44,10 @@ public struct UTTrackerView: View {
                 historyDisclosure
             }
             .padding(.horizontal, ESUI.screenHorizontalPadding)
-            .padding(.top, ESUI.Space.md)
+            .padding(.top, ESUI.Space.sm)
             .padding(.bottom, ESUI.Space.xxl)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
         .esScreenBackground()
         .onAppear {
@@ -56,7 +58,6 @@ public struct UTTrackerView: View {
                 selectedMachine = viewModel.lastMachine
             }
         }
-
         .navigationTitle("UT 记录")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -65,6 +66,7 @@ public struct UTTrackerView: View {
                     showingSettings = true
                 } label: {
                     Image(systemName: "gearshape")
+                        .foregroundStyle(ESUI.inkPrimary)
                 }
                 .accessibilityLabel("UT 设置")
             }
@@ -75,137 +77,102 @@ public struct UTTrackerView: View {
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             Button("完成") { showingSettings = false }
+                                .fontWeight(.semibold)
                         }
                     }
             }
         }
     }
 
-    // MARK: - Progress
+    // MARK: - Horological Progress Hero
 
     private var progressCard: some View {
         let summary = viewModel.currentMonthSummary
-        let progress = clamped(summary.elapsedMonthProgress)
+        let currentProgress = max(summary.elapsedMonthProgress, 0)
+        let isPreviewingCurrentMonth = viewModel.isInCurrentMonth(selectedDate) && draftHours > 0
+        let projectedTotal = summary.totalHours + (isPreviewingCurrentMonth ? draftHours : 0)
+        let projectedProgress = summary.elapsedMonthHours > 0
+            ? projectedTotal / summary.elapsedMonthHours
+            : 0
 
-        return VStack(alignment: .leading, spacing: ESUI.Space.md) {
-            HStack(alignment: .center, spacing: ESUI.Space.lg) {
-                ZStack {
-                    Circle()
-                        .stroke(Color.primary.opacity(0.08), lineWidth: 10)
-                    Circle()
-                        .trim(from: 0, to: progress)
-                        .stroke(
-                            summary.isTargetMet ? Color.green : Color.orange,
-                            style: StrokeStyle(lineWidth: 10, lineCap: .round)
-                        )
-                        .rotationEffect(.degrees(-90))
-                        .animation(ESMotion.value, value: progress)
+        return VStack(alignment: .leading, spacing: ESUI.Space.md + 2) {
+            HStack {
+                Text(monthRangeText(for: summary))
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(ESUI.inkSecondary)
 
-                    VStack(spacing: 0) {
-                        Text(percentText(for: summary.elapsedMonthProgress))
-                            .font(.title3.weight(.bold).monospacedDigit())
-                        Text("已过工时")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                Spacer()
+
+                Text(summary.isTargetMet ? "已达标" : "目标 70%")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(summary.isTargetMet ? ESUI.sage : ESUI.terracotta)
+            }
+
+            HStack(alignment: .lastTextBaseline, spacing: ESUI.Space.sm) {
+                Text(percentText(for: currentProgress))
+                    .font(.system(size: 56, weight: .light).monospacedDigit())
+                    .tracking(-2.2)
+                    .foregroundStyle(ESUI.inkPrimary)
+                    .contentTransition(.numericText())
+
+                if isPreviewingCurrentMonth {
+                    let delta = max(0, Int(((projectedProgress - currentProgress) * 100).rounded()))
+                    if delta > 0 {
+                        Text("→ \(percentText(for: projectedProgress))")
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(ESUI.sage)
+                            .contentTransition(.numericText())
                     }
                 }
-                .frame(width: 108, height: 108)
 
-                VStack(alignment: .leading, spacing: ESUI.Space.xs) {
-                    Text(monthRangeText(for: summary))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                Spacer(minLength: ESUI.Space.sm)
 
+                VStack(alignment: .trailing, spacing: 3) {
                     Text("\(hoursText(summary.totalHours)) / \(hoursText(summary.elapsedMonthHours))h")
-                        .font(.title3.weight(.semibold).monospacedDigit())
+                        .font(.subheadline.weight(.medium).monospacedDigit())
+                        .foregroundStyle(ESUI.inkPrimary)
 
                     if summary.isTargetMet {
-                        ESStatusBadge(text: "已达 70% 目标", tone: .success)
+                        let surplus = max(0, summary.totalHours - summary.targetHours)
+                        Text(surplus > 0.05 ? "已越过目标 +\(hoursText(surplus))h" : "已达成 70% 目标线")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(ESUI.sage)
                     } else {
-                        ESStatusBadge(text: "距 70% 目标还差 \(hoursText(summary.remainingToTarget))h", tone: .warning)
+                        Text("距 70% 目标差 \(hoursText(summary.remainingToTarget))h")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(ESUI.terracotta)
                     }
                 }
-
-                Spacer(minLength: 0)
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .esCard()
-    }
 
-    // MARK: - Machine Duration
-
-    private var machineDurationCard: some View {
-        let totals = viewModel.machineDurationTotals
-        let maxHours = totals.map(\.totalHours).max() ?? 0.0
-        let grandTotal = totals.reduce(0) { $0 + $1.totalHours }
-
-        return VStack(alignment: .leading, spacing: ESUI.Space.sm) {
-            ESSectionHeader(
-                title: "机台时长",
-                subtitle: "最近一年累计",
-                trailing: totals.isEmpty ? nil : "共 \(hoursText(grandTotal))h"
+            HorologicalScaleView(
+                currentProgress: currentProgress,
+                previewProgress: isPreviewingCurrentMonth ? projectedProgress : nil,
+                targetRatio: UTTrackerMetrics.targetRatio
             )
-
-            if totals.isEmpty {
-                Text("暂无机台记录")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.vertical, ESUI.Space.xs)
-            } else {
-                VStack(spacing: ESUI.Space.xs) {
-                    ForEach(totals) { item in
-                        HStack(spacing: ESUI.Space.sm) {
-                            Text(item.machine)
-                                .font(.subheadline.weight(.semibold))
-
-                            Spacer(minLength: ESUI.Space.sm)
-
-                            Text("\(hoursText(item.totalHours))h")
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(item.totalHours > 0 ? Color.primary : Color.secondary)
-                        }
-                        .padding(.horizontal, ESUI.Space.md)
-                        .padding(.vertical, ESUI.Space.sm)
-                        .background(
-                            GeometryReader { geo in
-                                let progress = maxHours > 0 ? (item.totalHours / maxHours) : 0
-                                ZStack(alignment: .leading) {
-                                    RoundedRectangle(cornerRadius: ESUI.compactCornerRadius, style: .continuous)
-                                        .fill(ESUI.fill)
-
-                                    if progress > 0 {
-                                        RoundedRectangle(cornerRadius: ESUI.compactCornerRadius, style: .continuous)
-                                            .fill(Color.accentColor.opacity(0.12))
-                                            .frame(width: geo.size.width * CGFloat(progress))
-                                    }
-                                }
-                            }
-                        )
-                    }
-                }
-            }
         }
-        .esCard()
+        .orbitBentoCard(padding: 22)
     }
 
-    // MARK: - Quick Log
+    // MARK: - Atelier Quick Log
 
     private var quickLogCard: some View {
-        VStack(alignment: .leading, spacing: ESUI.Space.md) {
-            HStack {
-                Text("快速记录")
-                    .font(.headline)
+        VStack(alignment: .leading, spacing: ESUI.Space.md + 2) {
+            HStack(alignment: .center) {
+                Text("记录工时")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(ESUI.inkPrimary)
                 Spacer()
                 DatePicker("", selection: $selectedDate, displayedComponents: .date)
                     .labelsHidden()
                     .datePickerStyle(.compact)
+                    .tint(ESUI.sage)
             }
 
             VStack(alignment: .leading, spacing: ESUI.Space.xs) {
                 Text("厂区")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(ESUI.inkSecondary)
 
                 HStack(spacing: ESUI.Space.xs) {
                     presetButton(
@@ -234,8 +201,8 @@ public struct UTTrackerView: View {
 
             VStack(alignment: .leading, spacing: ESUI.Space.xs) {
                 Text("机台")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(ESUI.inkSecondary)
 
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: 72), spacing: ESUI.Space.xs)],
@@ -264,85 +231,113 @@ public struct UTTrackerView: View {
                 HStack(spacing: ESUI.Space.xs) {
                     TextField("新机台名称", text: $newMachineName)
                         .font(.subheadline)
+                        .foregroundStyle(ESUI.inkPrimary)
                         .padding(.horizontal, ESUI.Space.sm)
-                        .padding(.vertical, ESUI.Space.xs)
+                        .padding(.vertical, 9)
                         .background(
-                            RoundedRectangle(cornerRadius: ESUI.compactCornerRadius, style: .continuous)
-                                .fill(ESUI.fill)
+                            RoundedRectangle(cornerRadius: ESUI.Radius.sm, style: .continuous)
+                                .fill(ESUI.elevated)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: ESUI.Radius.sm, style: .continuous)
+                                .strokeBorder(ESUI.hairline, lineWidth: 0.75)
                         )
                         .onSubmit(addNewMachine)
 
+                    let canAdd = !newMachineName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     Button(action: addNewMachine) {
                         Text("添加")
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, ESUI.Space.md)
-                            .padding(.vertical, ESUI.Space.xs)
+                            .padding(.vertical, 9)
                             .background(
-                                RoundedRectangle(cornerRadius: ESUI.compactCornerRadius, style: .continuous)
-                                    .fill(newMachineName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? ESUI.fill : Color.accentColor.opacity(0.12))
+                                RoundedRectangle(cornerRadius: ESUI.Radius.sm, style: .continuous)
+                                    .fill(canAdd ? ESUI.inkPrimary : ESUI.elevated)
                             )
-                            .foregroundStyle(newMachineName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Color.secondary : Color.accentColor)
+                            .foregroundStyle(canAdd ? ESUI.surface : ESUI.inkTertiary)
                     }
                     .buttonStyle(.plain)
-                    .disabled(newMachineName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(!canAdd)
                 }
             }
 
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 72), spacing: ESUI.Space.xs)],
-                alignment: .leading,
-                spacing: ESUI.Space.xs
-            ) {
-                ForEach(quickHourOptions, id: \.self) { hours in
-                    presetButton(
-                        title: "\(hoursText(hours))h",
-                        isSelected: draftHours == hours
-                    ) {
-                        draftHours = hours
-                    }
-                }
+            VStack(alignment: .leading, spacing: ESUI.Space.xs) {
+                Text("时长")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(ESUI.inkSecondary)
 
-                if let remainingSuggestion = remainingSuggestionHours {
-                    presetButton(
-                        title: "补齐 \(hoursText(remainingSuggestion))h",
-                        isSelected: draftHours == remainingSuggestion
-                    ) {
-                        draftHours = remainingSuggestion
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 72), spacing: ESUI.Space.xs)],
+                    alignment: .leading,
+                    spacing: ESUI.Space.xs
+                ) {
+                    ForEach(quickHourOptions, id: \.self) { hours in
+                        presetButton(
+                            title: "\(hoursText(hours))h",
+                            isSelected: draftHours == hours
+                        ) {
+                            draftHours = hours
+                        }
+                    }
+
+                    if let remainingSuggestion = remainingSuggestionHours {
+                        presetButton(
+                            title: "补齐 \(hoursText(remainingSuggestion))h",
+                            isSelected: draftHours == remainingSuggestion
+                        ) {
+                            draftHours = remainingSuggestion
+                        }
                     }
                 }
             }
 
             ESPrimaryCTA(
                 title: saveButtonTitle,
-                systemImage: "plus.circle.fill",
+                systemImage: "plus",
                 enabled: draftHours > 0,
                 action: saveEntry
             )
 
-            DisclosureGroup("更多选项", isExpanded: $showingMoreOptions) {
+            Rectangle()
+                .fill(ESUI.hairline)
+                .frame(height: 0.75)
+
+            DisclosureGroup("微调与备注", isExpanded: $showingMoreOptions) {
                 VStack(alignment: .leading, spacing: ESUI.Space.sm) {
                     Stepper(value: $draftHours, in: 0.5...16, step: 0.5) {
-                        Text("微调:\(hoursText(draftHours))h")
-                            .font(.subheadline)
+                        HStack {
+                            Text("精确微调")
+                                .font(.subheadline)
+                                .foregroundStyle(ESUI.inkSecondary)
+                            Spacer()
+                            Text("\(hoursText(draftHours))h")
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(ESUI.inkPrimary)
+                        }
                     }
 
-                    TextField("备注(可选)", text: $draftNote, axis: .vertical)
+                    TextField("备注（可选）", text: $draftNote, axis: .vertical)
+                        .font(.subheadline)
                         .lineLimit(3, reservesSpace: false)
                         .padding(.horizontal, ESUI.Space.sm)
-                        .padding(.vertical, ESUI.Space.xs)
+                        .padding(.vertical, 9)
                         .background(
-                            RoundedRectangle(cornerRadius: ESUI.compactCornerRadius, style: .continuous)
-                                .fill(ESUI.fill)
+                            RoundedRectangle(cornerRadius: ESUI.Radius.sm, style: .continuous)
+                                .fill(ESUI.elevated)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: ESUI.Radius.sm, style: .continuous)
+                                .strokeBorder(ESUI.hairline, lineWidth: 0.75)
                         )
 
                     projectedBanner
                 }
                 .padding(.top, ESUI.Space.xs)
             }
-            .font(.subheadline)
-            .tint(.secondary)
+            .font(.subheadline.weight(.medium))
+            .tint(ESUI.inkSecondary)
         }
-        .esCard()
+        .orbitBentoCard(padding: 22)
     }
 
     private var projectedBanner: some View {
@@ -357,93 +352,188 @@ public struct UTTrackerView: View {
         )
     }
 
-    // MARK: - Entries
+    // MARK: - Machine Duration Ledger
+
+    private var machineDurationCard: some View {
+        let totals = viewModel.machineDurationTotals
+        let maxHours = totals.map(\.totalHours).max() ?? 0.0
+        let grandTotal = totals.reduce(0) { $0 + $1.totalHours }
+
+        return VStack(alignment: .leading, spacing: ESUI.Space.sm) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("机台时长 · 近一年")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(ESUI.inkPrimary)
+                Spacer()
+                if !totals.isEmpty {
+                    Text("共 \(hoursText(grandTotal))h")
+                        .font(.caption.weight(.medium).monospacedDigit())
+                        .foregroundStyle(ESUI.inkSecondary)
+                }
+            }
+
+            if totals.isEmpty {
+                Text("暂无机台记录")
+                    .font(.footnote)
+                    .foregroundStyle(ESUI.inkTertiary)
+                    .padding(.vertical, ESUI.Space.xs)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(totals.enumerated()), id: \.element.id) { index, item in
+                        if index != 0 {
+                            Rectangle()
+                                .fill(ESUI.hairline)
+                                .frame(height: 0.75)
+                        }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(item.machine)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(ESUI.inkPrimary)
+
+                                Spacer(minLength: ESUI.Space.sm)
+
+                                Text("\(hoursText(item.totalHours))h")
+                                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(item.totalHours > 0 ? ESUI.inkPrimary : ESUI.inkTertiary)
+                            }
+
+                            GeometryReader { geo in
+                                let progress = maxHours > 0 ? (item.totalHours / maxHours) : 0
+                                ZStack(alignment: .leading) {
+                                    Capsule()
+                                        .fill(ESUI.elevated)
+                                    if progress > 0 {
+                                        Capsule()
+                                            .fill(index == 0 ? ESUI.sage : ESUI.inkPrimary.opacity(0.65))
+                                            .frame(width: max(4, geo.size.width * CGFloat(progress)))
+                                    }
+                                }
+                            }
+                            .frame(height: 3)
+                        }
+                        .padding(.vertical, 12)
+                    }
+                }
+            }
+        }
+        .orbitBentoCard(padding: 22)
+    }
+
+    // MARK: - Current Month Entries Ledger
 
     private var currentMonthEntriesCard: some View {
         VStack(alignment: .leading, spacing: ESUI.Space.sm) {
-            ESSectionHeader(
-                title: "本月记录",
-                trailing: "\(viewModel.currentMonthEntries.count)"
-            )
+            HStack(alignment: .firstTextBaseline) {
+                Text("本月记录")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(ESUI.inkPrimary)
+                Spacer()
+                Text("\(viewModel.currentMonthEntries.count) 条")
+                    .font(.caption.weight(.medium).monospacedDigit())
+                    .foregroundStyle(ESUI.inkSecondary)
+            }
 
-            VStack(spacing: ESUI.Space.xs) {
-                ForEach(viewModel.currentMonthEntries) { entry in
+            VStack(spacing: 0) {
+                ForEach(Array(viewModel.currentMonthEntries.enumerated()), id: \.element.id) { index, entry in
+                    if index != 0 {
+                        Rectangle()
+                            .fill(ESUI.hairline)
+                            .frame(height: 0.75)
+                    }
+
                     HStack(spacing: ESUI.Space.sm) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entryTitle(for: entry))
-                                .font(.subheadline.weight(.semibold))
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(ESUI.inkPrimary)
                             if !entry.machine.isEmpty {
                                 Text(entry.machine)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                                    .font(.caption)
+                                    .foregroundStyle(ESUI.inkSecondary)
                             }
                             if !entry.note.isEmpty {
                                 Text(entry.note)
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                                    .font(.caption)
+                                    .foregroundStyle(ESUI.inkTertiary)
                             }
                         }
 
                         Spacer(minLength: ESUI.Space.sm)
 
                         Text("\(hoursText(entry.hours))h")
-                            .font(.body.weight(.semibold).monospacedDigit())
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(ESUI.inkPrimary)
 
                         Menu {
                             Button("删除", systemImage: "trash", role: .destructive) {
+                                ESHaptics.impact(.rigid)
                                 viewModel.deleteEntry(entry)
                             }
                         } label: {
                             Image(systemName: "ellipsis")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(ESUI.inkTertiary)
                                 .frame(width: 28, height: 28)
                                 .contentShape(Rectangle())
                         }
                     }
-                    .padding(.horizontal, ESUI.Space.md)
-                    .padding(.vertical, ESUI.Space.sm)
-                    .background(
-                        RoundedRectangle(cornerRadius: ESUI.compactCornerRadius, style: .continuous)
-                            .fill(ESUI.fill)
-                    )
+                    .padding(.vertical, 11)
                 }
             }
         }
-        .esCard()
+        .orbitBentoCard(padding: 22)
     }
 
-    // MARK: - History
+    // MARK: - History Months
 
     private var historyDisclosure: some View {
         VStack(alignment: .leading, spacing: ESUI.Space.sm) {
             DisclosureGroup("历史月份", isExpanded: $showingHistory) {
-                VStack(spacing: ESUI.Space.md) {
-                    ForEach(viewModel.recentMonthSummaries(limit: 6).dropFirst()) { summary in
+                VStack(spacing: 0) {
+                    let summaries = Array(viewModel.recentMonthSummaries(limit: 6).dropFirst())
+                    ForEach(Array(summaries.enumerated()), id: \.element.id) { index, summary in
+                        if index != 0 {
+                            Rectangle()
+                                .fill(ESUI.hairline)
+                                .frame(height: 0.75)
+                        }
+
                         VStack(alignment: .leading, spacing: ESUI.Space.xs) {
                             HStack {
                                 Text(monthRangeText(for: summary))
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(ESUI.inkPrimary)
                                 Spacer()
                                 Text("\(hoursText(summary.totalHours))h")
                                     .font(.subheadline.weight(.semibold).monospacedDigit())
-                                ESStatusBadge(
-                                    text: summary.isTargetMet ? "达标" : "差 \(hoursText(summary.remainingToTarget))h",
-                                    tone: summary.isTargetMet ? .success : .neutral
-                                )
+                                    .foregroundStyle(ESUI.inkPrimary)
+                                Text(summary.isTargetMet ? "达标" : "差 \(hoursText(summary.remainingToTarget))h")
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(summary.isTargetMet ? ESUI.sage : ESUI.terracotta)
                             }
 
-                            ProgressView(value: clamped(summary.elapsedMonthProgress))
-                                .tint(summary.isTargetMet ? .green : .orange)
+                            GeometryReader { geo in
+                                let progress = clamped(summary.elapsedMonthProgress)
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(ESUI.elevated)
+                                    Capsule()
+                                        .fill(summary.isTargetMet ? ESUI.sage : ESUI.terracotta)
+                                        .frame(width: max(4, geo.size.width * CGFloat(progress)))
+                                }
+                            }
+                            .frame(height: 3)
                         }
+                        .padding(.vertical, 12)
                     }
                 }
-                .padding(.top, ESUI.Space.sm)
+                .padding(.top, ESUI.Space.xs)
             }
-            .font(.headline)
-            .tint(.primary)
+            .font(.subheadline.weight(.bold))
+            .tint(ESUI.inkPrimary)
         }
-        .esCard()
+        .orbitBentoCard(padding: 22)
     }
 
     // MARK: - Helpers
@@ -488,14 +578,14 @@ public struct UTTrackerView: View {
             action()
         } label: {
             Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                .foregroundStyle(isSelected ? ESUI.surface : ESUI.inkPrimary)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, ESUI.Space.sm)
-                .padding(.vertical, ESUI.Space.sm)
+                .padding(.vertical, 9)
                 .background(
-                    RoundedRectangle(cornerRadius: ESUI.compactCornerRadius, style: .continuous)
-                        .fill(isSelected ? Color.accentColor.opacity(0.12) : ESUI.fill)
+                    RoundedRectangle(cornerRadius: ESUI.Radius.sm, style: .continuous)
+                        .fill(isSelected ? ESUI.inkPrimary : ESUI.elevated)
                 )
                 .animation(ESMotion.quick, value: isSelected)
         }
@@ -524,7 +614,7 @@ public struct UTTrackerView: View {
     private func monthRangeText(for summary: UTMonthSummary) -> String {
         let start = summary.monthStart.formatted(.dateTime.month().day())
         let end = summary.monthEnd.formatted(.dateTime.month().day())
-        return "\(start) - \(end)"
+        return "\(start) – \(end)"
     }
 
     private func entryTitle(for entry: UTEntry) -> String {

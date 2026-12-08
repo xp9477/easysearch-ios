@@ -484,16 +484,158 @@ struct ESPrimaryCTA: View {
             HStack(spacing: ESUI.Space.xs) {
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.body.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                 }
                 Text(title)
-                    .font(.body.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
             }
-            .padding(.vertical, ESUI.Space.xs)
+            .foregroundStyle(ESUI.surface)
+            .padding(.horizontal, ESUI.Space.lg)
             .frame(maxWidth: .infinity, minHeight: 46)
+            .background(
+                Capsule()
+                    .fill(enabled ? ESUI.inkPrimary : ESUI.inkTertiary.opacity(0.45))
+            )
         }
-        .buttonStyle(.glassProminent)
+        .buttonStyle(AtelierCardPressStyle(haptics: enabled))
         .disabled(!enabled)
+    }
+}
+
+// MARK: - Horological 40-Tick Scale
+
+struct HorologicalScaleView: View {
+    let currentProgress: Double
+    var previewProgress: Double? = nil
+    var targetRatio: Double = 0.7
+
+    private let totalTicks = 40
+
+    var body: some View {
+        let clampedCurrent = min(max(currentProgress, 0), 1)
+        let currentIndex = Int((clampedCurrent * Double(totalTicks - 1)).rounded())
+        let previewIndex = previewProgress.map {
+            Int((min(max($0, 0), 1) * Double(totalTicks - 1)).rounded())
+        } ?? currentIndex
+        let targetIndex = Int((targetRatio * Double(totalTicks - 1)).rounded())
+
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .bottom, spacing: 0) {
+                ForEach(0..<totalTicks, id: \.self) { index in
+                    let isTarget = index == targetIndex
+                    let isLogged = index <= currentIndex
+                    let isPreviewDelta = index > currentIndex && index <= previewIndex
+                    let height: CGFloat = isTarget ? 26 : (index % 5 == 0 ? 16 : 11)
+
+                    RoundedRectangle(cornerRadius: 1, style: .continuous)
+                        .fill(tickColor(isTarget: isTarget, isLogged: isLogged, isPreviewDelta: isPreviewDelta))
+                        .frame(width: isTarget ? 2 : 1.5, height: height)
+
+                    if index < totalTicks - 1 {
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            .frame(height: 26, alignment: .bottom)
+            .animation(ESMotion.quick, value: previewIndex)
+            .animation(ESMotion.value, value: currentIndex)
+
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                ZStack(alignment: .topLeading) {
+                    Text("0%")
+                        .font(.system(size: 10))
+                        .foregroundStyle(ESUI.inkTertiary)
+                        .position(x: 10, y: 6)
+
+                    Text("70% 目标线")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(ESUI.sage)
+                        .position(x: width * targetRatio, y: 6)
+
+                    Text("100%")
+                        .font(.system(size: 10))
+                        .foregroundStyle(ESUI.inkTertiary)
+                        .position(x: max(18, width - 14), y: 6)
+                }
+            }
+            .frame(height: 14)
+        }
+    }
+
+    private func tickColor(isTarget: Bool, isLogged: Bool, isPreviewDelta: Bool) -> Color {
+        if isPreviewDelta { return ESUI.sage }
+        if isTarget { return ESUI.sage }
+        if isLogged { return ESUI.inkPrimary }
+        return ESUI.inkTertiary.opacity(0.32)
+    }
+}
+
+// MARK: - Atelier Segmented Control
+
+struct AtelierSegmentedControl<SelectionValue: Hashable>: View {
+    struct Option: Identifiable {
+        let value: SelectionValue
+        let title: String
+        var count: Int? = nil
+        var id: SelectionValue { value }
+    }
+
+    let options: [Option]
+    @Binding var selection: SelectionValue
+    @Namespace private var pillNamespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(options) { option in
+                let isSelected = option.value == selection
+                Button {
+                    guard !isSelected else { return }
+                    ESHaptics.selection()
+                    withAnimation(reduceMotion ? nil : ESMotion.quick) {
+                        selection = option.value
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(option.title)
+                            .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                            .foregroundStyle(isSelected ? ESUI.inkPrimary : ESUI.inkSecondary)
+
+                        if let count = option.count {
+                            Text("\(count)")
+                                .font(.caption2.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(isSelected ? ESUI.sage : ESUI.inkTertiary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 36)
+                    .background {
+                        if isSelected {
+                            Capsule()
+                                .fill(ESUI.surface)
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(ESUI.hairline, lineWidth: 0.75)
+                                )
+                                .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
+                                .matchedGeometryEffect(id: "atelier-segment", in: pillNamespace)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(
+            Capsule()
+                .fill(ESUI.elevated)
+        )
+        .overlay(
+            Capsule()
+                .strokeBorder(ESUI.hairline, lineWidth: 0.75)
+        )
     }
 }
 

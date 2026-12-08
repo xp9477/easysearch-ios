@@ -36,6 +36,8 @@ struct CloudSyncSettingsDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .esScreenBackground()
         .navigationTitle("云端同步")
         .navigationBarTitleDisplayMode(.inline)
         .task { await cloudViewModel.prepareIfNeeded() }

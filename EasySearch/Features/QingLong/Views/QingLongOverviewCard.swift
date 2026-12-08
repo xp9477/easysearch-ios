@@ -14,116 +14,151 @@ struct QingLongOverviewCard: View {
     let openPanelAction: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ESUI.Space.md) {
-            HStack(alignment: .top, spacing: ESUI.Space.sm) {
-                ESFeatureIcon(systemName: "terminal", color: .green)
+        let isConnected = viewModel.profile != nil
 
-                VStack(alignment: .leading, spacing: ESUI.Space.xxs) {
-                    Text("青龙管理")
-                        .font(.headline)
-                        .foregroundStyle(.primary)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: ESUI.Space.sm) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(viewModel.profile?.hostLabel ?? "未连接面板")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(ESUI.inkPrimary)
+                        .lineLimit(1)
 
-                    Text(summaryText)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                    Text(subtitleText)
+                        .font(.caption)
+                        .foregroundStyle(ESUI.inkSecondary)
+                        .lineLimit(1)
                 }
 
-                Spacer(minLength: 0)
+                Spacer(minLength: 8)
 
-                if let connectionStateText {
-                    ESStatusBadge(text: connectionStateText, tone: .success)
-                } else {
-                    ESStatusBadge(text: "未连接", tone: .warning)
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(isConnected ? ESUI.sage : ESUI.terracotta)
+                        .frame(width: 5, height: 5)
+                    Text(isConnected ? "已连接" : "未连接")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(isConnected ? ESUI.sage : ESUI.terracotta)
                 }
             }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
 
-            LazyVGrid(
-                columns: [
-                    GridItem(.flexible(), spacing: ESUI.Space.xs),
-                    GridItem(.flexible(), spacing: ESUI.Space.xs)
-                ],
-                spacing: ESUI.Space.xs
-            ) {
-                ForEach(metrics) { metric in
-                    VStack(alignment: .leading, spacing: ESUI.Space.xxs) {
-                        HStack(spacing: 4) {
-                            Image(systemName: metric.symbol)
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(Color.accentColor)
-                            Text(metric.value)
-                                .font(.headline)
-                                .foregroundStyle(.primary)
-                        }
+            Rectangle()
+                .fill(ESUI.hairline)
+                .frame(height: 0.75)
+
+            HStack(spacing: 0) {
+                ForEach(Array(metrics.enumerated()), id: \.element.id) { index, metric in
+                    if index != 0 {
+                        Rectangle()
+                            .fill(ESUI.hairline)
+                            .frame(width: 0.75)
+                    }
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(metric.value)
+                            .font(.system(.title3, design: .default, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(metric.id == "running" && metric.value != "0" ? ESUI.sage : ESUI.inkPrimary)
+                            .contentTransition(.numericText())
+
                         Text(metric.title)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(ESUI.inkSecondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, ESUI.Space.sm)
-                    .padding(.vertical, ESUI.Space.sm)
-                    .background(
-                        RoundedRectangle(cornerRadius: ESUI.compactCornerRadius, style: .continuous)
-                            .fill(ESUI.fill)
-                    )
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 14)
                 }
             }
 
             if let errorMessage {
+                Rectangle()
+                    .fill(ESUI.hairline)
+                    .frame(height: 0.75)
+
                 ESStatusBanner(
                     title: errorMessage,
                     systemImage: "exclamationmark.triangle.fill",
                     tone: .warning
                 )
+                .padding(14)
             }
 
-            if viewModel.profile != nil {
+            if isConnected {
+                Rectangle()
+                    .fill(ESUI.hairline)
+                    .frame(height: 0.75)
+
                 HStack(spacing: ESUI.Space.sm) {
                     Button(action: refreshAction) {
-                        HStack {
-                            Image(systemName: "arrow.clockwise")
-                            Text("刷新")
+                        HStack(spacing: 6) {
                             if viewModel.isRefreshing {
                                 ProgressView()
                                     .controlSize(.small)
+                                    .tint(ESUI.surface)
+                            } else {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.caption.weight(.semibold))
                             }
+                            Text("刷新面板")
+                                .font(.caption.weight(.semibold))
                         }
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, ESUI.Space.xs)
+                        .foregroundStyle(ESUI.surface)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background(
+                            Capsule()
+                                .fill(ESUI.inkPrimary)
+                        )
                     }
-                    .buttonStyle(.glassProminent)
+                    .buttonStyle(AtelierCardPressStyle())
                     .disabled(viewModel.isRefreshing || viewModel.isConnecting)
 
                     if let openPanelAction {
                         Button(action: openPanelAction) {
-                            Label("面板", systemImage: "arrow.up.right.square")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, ESUI.Space.xs)
+                            HStack(spacing: 5) {
+                                Text("打开面板")
+                                    .font(.caption.weight(.semibold))
+                                Image(systemName: "arrow.up.right")
+                                    .font(.caption2.weight(.semibold))
+                            }
+                            .foregroundStyle(ESUI.inkPrimary)
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .background(
+                                Capsule()
+                                    .fill(ESUI.elevated)
+                            )
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(ESUI.hairline, lineWidth: 0.75)
+                            )
                         }
-                        .buttonStyle(.glass)
+                        .buttonStyle(AtelierCardPressStyle())
                     }
                 }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 14)
             }
         }
-        .esCard()
+        .background(
+            RoundedRectangle(cornerRadius: ESUI.Radius.bento, style: .continuous)
+                .fill(ESUI.surface)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: ESUI.Radius.bento, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: ESUI.Radius.bento, style: .continuous)
+                .strokeBorder(ESUI.hairline, lineWidth: 0.75)
+        )
     }
 
-    private var summaryText: String {
+    private var subtitleText: String {
         if let profile = viewModel.profile {
             if let lastRefreshedAt = viewModel.lastRefreshedAt {
-                return "\(profile.hostLabel) · \(relativeDateText(lastRefreshedAt))"
+                return "最近同步 \(relativeDateText(lastRefreshedAt))"
             }
-            return profile.hostLabel
+            return profile.displayName.isEmpty ? "已绑定青龙服务端" : profile.displayName
         }
-
-        return "未连接"
-    }
-
-    private var connectionStateText: String? {
-        guard viewModel.profile != nil else { return nil }
-        return "已连接"
+        return "前往设置配置青龙地址与 Client 凭据"
     }
 
     private var errorMessage: String? {

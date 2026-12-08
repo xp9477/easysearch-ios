@@ -10,27 +10,27 @@ struct WebDAVItemRow: View {
         Button(action: openAction) {
             HStack(spacing: 12) {
                 Image(systemName: iconName)
-                    .font(.title3)
-                    .foregroundStyle(item.isDirectory ? Color.yellow : Color.accentColor)
+                    .font(.system(size: 18, weight: .regular))
+                    .foregroundStyle(item.isDirectory ? ESUI.terracotta : ESUI.inkSecondary)
                     .frame(width: 28)
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(item.name)
                         .font(.body.weight(.medium))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(ESUI.inkPrimary)
                         .lineLimit(2)
 
                     Text(detailText)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(ESUI.inkSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(ESUI.inkTertiary)
             }
-            .padding(.vertical, 3)
+            .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -38,7 +38,7 @@ struct WebDAVItemRow: View {
     }
 
     private var iconName: String {
-        guard !item.isDirectory else { return "folder.fill" }
+        guard !item.isDirectory else { return "folder" }
         let fileExtension = (item.name as NSString).pathExtension.lowercased()
         if ["zip", "rar", "7z", "tar", "gz", "bz2"].contains(fileExtension) {
             return "archivebox"

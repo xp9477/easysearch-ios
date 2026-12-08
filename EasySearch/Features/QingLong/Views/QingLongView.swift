@@ -1,9 +1,16 @@
 import SwiftUI
+import UIKit
 
 public struct QingLongView: View {
+    private enum WorkspaceTab: Hashable {
+        case crons
+        case subscriptions
+    }
+
     @EnvironmentObject private var navigationState: AppNavigationState
     @StateObject private var viewModel = QingLongViewModel()
     @Environment(\.openURL) private var openURL
+    @State private var selectedTab: WorkspaceTab = .crons
     @State private var selectedScriptEnvironmentEditor: QingLongEnvironmentEditorContext?
     @State private var selectedCronEditor: QingLongCronEditorContext?
     @State private var isShowingSharedEnvironments = false
@@ -12,13 +19,7 @@ public struct QingLongView: View {
 
     public var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: ESUI.sectionSpacing) {
-                ESModuleHero(
-                    title: "青龙管理",
-                    subtitle: "面板总览与运维",
-                    featureID: "qinglong-management",
-                    systemImage: "server.rack"
-                )
+            LazyVStack(alignment: .leading, spacing: ESUI.Space.lg) {
                 QingLongOverviewCard(
                     viewModel: viewModel,
                     metrics: overviewMetrics,
@@ -30,72 +31,107 @@ public struct QingLongView: View {
                     openPanelAction: openPanelAction
                 )
 
-                QingLongSubscriptionWorkspaceCard(
-                    viewModel: viewModel,
-                    logAction: { subscription in
-                        Task {
-                            await viewModel.loadSubscriptionLog(subscription)
-                        }
-                    },
-                    primaryAction: { subscription in
-                        Task {
-                            if subscription.isRunning || subscription.isQueued {
-                                await viewModel.stopSubscription(subscription)
-                            } else {
-                                await viewModel.runSubscription(subscription)
-                            }
-                        }
-                    },
-                    toggleEnabledAction: { subscription in
-                        Task {
-                            await viewModel.setSubscriptionEnabled(subscription, enabled: !subscription.isEnabled)
-                        }
-                    }
+                AtelierSegmentedControl(
+                    options: [
+                        .init(value: .crons, title: "定时任务", count: viewModel.crons.count),
+                        .init(value: .subscriptions, title: "订阅拉取", count: viewModel.subscriptions.count)
+                    ],
+                    selection: $selectedTab
                 )
 
-                QingLongWorkspaceCard(
-                    viewModel: viewModel,
-                    relativeDateText: relativeDateText(_:),
-                    openConfigurationAction: {
-                        navigationState.openSettings(.qingLong)
-                    },
-                    openSharedEnvironmentsAction: {
-                        isShowingSharedEnvironments = true
-                    },
-                    editScriptEnvironmentAction: { cron in
-                        selectedScriptEnvironmentEditor = viewModel.makeScriptEnvironmentEditor(for: cron)
-                    },
-                    editCronAction: { cron in
-                        selectedCronEditor = viewModel.makeCronEditor(for: cron)
-                    },
-                    primaryCronAction: { cron in
-                        Task {
-                            if cron.isRunning {
-                                await viewModel.stopCron(cron)
-                            } else {
-                                await viewModel.runCron(cron)
+                if selectedTab == .crons {
+                    QingLongWorkspaceCard(
+                        viewModel: viewModel,
+                        relativeDateText: relativeDateText(_:),
+                        openConfigurationAction: {
+                            navigationState.openSettings(.qingLong)
+                        },
+                        openSharedEnvironmentsAction: {
+                            isShowingSharedEnvironments = true
+                        },
+                        editScriptEnvironmentAction: { cron in
+                            selectedScriptEnvironmentEditor = viewModel.makeScriptEnvironmentEditor(for: cron)
+                        },
+                        editCronAction: { cron in
+                            selectedCronEditor = viewModel.makeCronEditor(for: cron)
+                        },
+                        primaryCronAction: { cron in
+                            Task {
+                                if cron.isRunning {
+                                    await viewModel.stopCron(cron)
+                                } else {
+                                    await viewModel.runCron(cron)
+                                }
+                            }
+                        },
+                        toggleCronEnabledAction: { cron in
+                            Task {
+                                await viewModel.setCronEnabled(cron, enabled: !cron.isEnabled)
+                            }
+                        },
+                        logAction: { cron in
+                            Task {
+                                await viewModel.loadCronLog(cron)
                             }
                         }
-                    },
-                    toggleCronEnabledAction: { cron in
-                        Task {
-                            await viewModel.setCronEnabled(cron, enabled: !cron.isEnabled)
+                    )
+                    .transition(.opacity)
+                } else {
+                    QingLongSubscriptionWorkspaceCard(
+                        viewModel: viewModel,
+                        logAction: { subscription in
+                            Task {
+                                await viewModel.loadSubscriptionLog(subscription)
+                            }
+                        },
+                        primaryAction: { subscription in
+                            Task {
+                                if subscription.isRunning || subscription.isQueued {
+                                    await viewModel.stopSubscription(subscription)
+                                } else {
+                                    await viewModel.runSubscription(subscription)
+                                }
+                            }
+                        },
+                        toggleEnabledAction: { subscription in
+                            Task {
+                                await viewModel.setSubscriptionEnabled(subscription, enabled: !subscription.isEnabled)
+                            }
                         }
-                    },
-                    logAction: { cron in
-                        Task {
-                            await viewModel.loadCronLog(cron)
-                        }
-                    }
-                )
+                    )
+                    .transition(.opacity)
+                }
             }
             .padding(.horizontal, ESUI.screenHorizontalPadding)
-            .padding(.top, ESUI.Space.md)
+            .padding(.top, ESUI.Space.sm)
             .padding(.bottom, ESUI.Space.xxl)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
         .esScreenBackground()
         .navigationTitle("青龙管理")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if viewModel.profile != nil {
+                    Button {
+                        isShowingSharedEnvironments = true
+                    } label: {
+                        Image(systemName: "shippingbox")
+                            .foregroundStyle(ESUI.inkPrimary)
+                    }
+                    .accessibilityLabel("共享变量")
+                }
+
+                Button {
+                    navigationState.openSettings(.qingLong)
+                } label: {
+                    Image(systemName: "gearshape")
+                        .foregroundStyle(ESUI.inkPrimary)
+                }
+                .accessibilityLabel("青龙设置")
+            }
+        }
         .task {
             await viewModel.prepare()
         }
@@ -109,30 +145,10 @@ public struct QingLongView: View {
             }
         }
         .sheet(item: $viewModel.selectedCronLog) { log in
-            NavigationStack {
-                ScrollView {
-                    Text(log.content)
-                        .font(.system(.footnote, design: .monospaced))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(ESUI.Space.lg)
-                }
-                .esScreenBackground()
-                .navigationTitle(log.title)
-                .navigationBarTitleDisplayMode(.inline)
-            }
+            logSheet(title: log.title, content: log.content)
         }
         .sheet(item: $viewModel.selectedSubscriptionLog) { log in
-            NavigationStack {
-                ScrollView {
-                    Text(log.content)
-                        .font(.system(.footnote, design: .monospaced))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(ESUI.Space.lg)
-                }
-                .esScreenBackground()
-                .navigationTitle(log.title)
-                .navigationBarTitleDisplayMode(.inline)
-            }
+            logSheet(title: log.title, content: log.content)
         }
         .sheet(item: $selectedScriptEnvironmentEditor) { context in
             QingLongEnvironmentEditorSheet(
@@ -173,6 +189,33 @@ public struct QingLongView: View {
                     }
                 }
             )
+        }
+    }
+
+    private func logSheet(title: String, content: String) -> some View {
+        NavigationStack {
+            ScrollView {
+                Text(content)
+                    .font(.system(.footnote, design: .monospaced))
+                    .foregroundStyle(ESUI.inkPrimary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(ESUI.Space.lg)
+            }
+            .esScreenBackground()
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        UIPasteboard.general.string = content
+                        ESHaptics.success()
+                    } label: {
+                        Image(systemName: "doc.on.doc")
+                    }
+                    .accessibilityLabel("复制日志")
+                }
+            }
         }
     }
 
