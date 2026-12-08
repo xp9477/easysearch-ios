@@ -8,6 +8,13 @@ public enum AppFeaturePlacement: String {
     case hiddenModule
 }
 
+/// Home layout slot so new modules automatically settle into the Atelier grid without redesigning home.
+public enum OrbitHomeSlot: String, Equatable, Hashable {
+    case focus
+    case grid
+    case hidden
+}
+
 /// Capability-type groups for the workbench module list.
 public enum AppFeatureGroup: String, CaseIterable, Identifiable, Hashable {
     case recordsAndProgress
@@ -62,6 +69,8 @@ public protocol AppFeature: Identifiable {
     var iconName: String { get }
     var color: Color { get }
     var placement: AppFeaturePlacement { get }
+    /// Layout slot on Orbit Home (`focus` for full-width hero, `grid` for hairline monolith).
+    var homeSlot: OrbitHomeSlot { get }
     /// Capability group for module-list features. Nil for primary tab / hidden.
     var group: AppFeatureGroup? { get }
 
@@ -75,6 +84,10 @@ public protocol AppFeature: Identifiable {
 }
 
 public extension AppFeature {
+    var homeSlot: OrbitHomeSlot {
+        placement == .hiddenModule ? .hidden : .grid
+    }
+
     var group: AppFeatureGroup? { nil }
 
     @MainActor

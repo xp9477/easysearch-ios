@@ -89,12 +89,13 @@ final class AppGroupRollbackTests: XCTestCase {
         XCTAssertEqual(standard.string(forKey: key), "not-a-uuid")
     }
 
-    func testRemovedFeatureCleanupPurgesSearchAndTrainingKeysAndPrunesModuleOrder() {
+    func testRemovedFeatureCleanupPurgesRemovedModuleKeysAndPrunesModuleOrder() {
         standard.set(Data("engines".utf8), forKey: "cached_search_engines")
         standard.set(["Google": 5], forKey: "search.engineUsage.counts.v1")
         standard.set(Data("workout".utf8), forKey: "training_log.snapshot.v1")
+        standard.set(Data("rates".utf8), forKey: "currencyConverter.cachedRates.v2")
         standard.set(
-            ["training-log", "uttracker", "easysearch", "webdav"],
+            ["training-log", "uttracker", "easysearch", "currency", "webdav"],
             forKey: "featureRegistry.moduleFeatureOrder"
         )
         let keptExpense = Data("keep-expense".utf8)
@@ -105,6 +106,7 @@ final class AppGroupRollbackTests: XCTestCase {
         XCTAssertNil(standard.data(forKey: "cached_search_engines"))
         XCTAssertNil(standard.dictionary(forKey: "search.engineUsage.counts.v1"))
         XCTAssertNil(standard.data(forKey: "training_log.snapshot.v1"))
+        XCTAssertNil(standard.data(forKey: "currencyConverter.cachedRates.v2"))
         XCTAssertEqual(
             standard.stringArray(forKey: "featureRegistry.moduleFeatureOrder"),
             ["uttracker", "webdav"]
@@ -128,16 +130,22 @@ final class AppGroupRollbackTests: XCTestCase {
 
         XCTAssertFalse(nav.handleDeepLink(try XCTUnwrap(URL(string: "easysearch://search?q=test"))))
         XCTAssertFalse(nav.handleDeepLink(try XCTUnwrap(URL(string: "easysearch://training"))))
+        XCTAssertFalse(nav.handleDeepLink(try XCTUnwrap(URL(string: "orbit://currency"))))
     }
 
-    func testFeatureRegistryRegistersOnlyOrbitCoreModules() {
+    func testFeatureRegistryRegistersOnlyOrbitCoreModulesAndHomeSlots() {
         let registry = FeatureRegistry()
         let publicIDs = Set(registry.moduleListFeatures.map(\.id))
         XCTAssertEqual(
             publicIDs,
-            ["uttracker", "expense-assistant", "qinglong-management", "webdav", "currency"]
+            ["uttracker", "expense-assistant", "qinglong-management", "webdav"]
         )
+        let focusIDs = Set(registry.moduleListFeatures.filter { $0.homeSlot == .focus }.map(\.id))
+        let gridIDs = Set(registry.moduleListFeatures.filter { $0.homeSlot == .grid }.map(\.id))
+        XCTAssertEqual(focusIDs, ["uttracker", "expense-assistant"])
+        XCTAssertEqual(gridIDs, ["qinglong-management", "webdav"])
         XCTAssertTrue(registry.primaryTabFeatures.isEmpty)
         XCTAssertEqual(registry.hiddenFeatures.map(\.id), ["hidden-space"])
+        XCTAssertEqual(registry.hiddenFeatures.first?.homeSlot, .hidden)
     }
 }

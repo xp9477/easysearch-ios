@@ -7,6 +7,7 @@ public struct ExpenseAssistantFeature: AppFeature {
     public var iconName: String = "receipt"
     public var color: Color = .orange
     public var placement: AppFeaturePlacement = .moduleList
+    public var homeSlot: OrbitHomeSlot = .focus
     public var group: AppFeatureGroup? = .recordsAndProgress
 
     public init() {}

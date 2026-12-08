@@ -32,7 +32,6 @@ public class FeatureRegistry: ObservableObject {
         features.append(ExpenseAssistantFeature())
         features.append(QingLongFeature())
         features.append(WebDAVFeature())
-        features.append(CurrencyFeature())
         features.append(HiddenSpaceFeature())
         reloadModuleFeatureOrder()
     }

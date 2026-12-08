@@ -22,7 +22,6 @@ easysearch-ios
     │   ├── ExpenseAssistant/        # 报销助手（可上云）
     │   ├── QingLong/                # 青龙面板（profile 可上云，密钥存 Keychain）
     │   ├── WebDAV/                  # WebDAV / SMB 外置存储 + 分享入库动作
-    │   ├── Utilities/               # 汇率换算
     │   └── Settings/                # 设置抽屉 + 云同步与软件更新
     ├── Resources/
     └── Assets.xcassets

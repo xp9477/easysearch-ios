@@ -119,7 +119,8 @@ final class UTTrackerViewModel: ObservableObject {
         }
     }
 
-    func addEntry(date: Date, hours: Double, note: String, machine: String = "") {
+    @discardableResult
+    func addEntry(date: Date, hours: Double, note: String, machine: String = "") -> UTEntry {
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedMachine = machine.trimmingCharacters(in: .whitespacesAndNewlines)
         let effectiveMachine: String
@@ -144,6 +145,7 @@ final class UTTrackerViewModel: ObservableObject {
             await CloudSyncViewModel.shared.syncUTEntryUpsertIfPossible(entry)
             await UTNotificationManager.shared.refreshSchedulesIfAuthorized()
         }
+        return entry
     }
 
     @discardableResult

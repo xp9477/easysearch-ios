@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Orbit Design Tokens (Editorial Bento + Selective iOS 26 Glass)
+// MARK: - Atelier Paper Design Tokens (Light: Warm Alabaster Paper · Dark: Matte Obsidian)
 
 enum ESUI {
     enum Space {
@@ -20,110 +20,127 @@ enum ESUI {
         static let xs: CGFloat = 8
         static let sm: CGFloat = 10
         static let md: CGFloat = 14
-        static let lg: CGFloat = 18
-        static let xl: CGFloat = 24
-        static let bento: CGFloat = 24
+        static let lg: CGFloat = 20
+        static let xl: CGFloat = 26
+        static let bento: CGFloat = 26
         static let full: CGFloat = 999
     }
 
-    static let screenHorizontalPadding: CGFloat = 18
+    static let screenHorizontalPadding: CGFloat = 22
     static let sectionSpacing: CGFloat = Space.lg
     static let rowSpacing: CGFloat = Space.sm
-    static let cardCornerRadius: CGFloat = Radius.lg
+    static let cardCornerRadius: CGFloat = Radius.xl
     static let compactCornerRadius: CGFloat = Radius.md
-    static let tileCornerRadius: CGFloat = Radius.lg
+    static let tileCornerRadius: CGFloat = Radius.xl
 
-    /// Refined adaptive canvas: cool porcelain in Light, deep obsidian-slate in Dark.
+    private static func adaptive(
+        light: (CGFloat, CGFloat, CGFloat, CGFloat),
+        dark: (CGFloat, CGFloat, CGFloat, CGFloat)
+    ) -> Color {
+        Color(UIColor { traits in
+            let c = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: c.0, green: c.1, blue: c.2, alpha: c.3)
+        })
+    }
+
+    /// Warm alabaster paper (#F4F2EC) in Light, matte obsidian (#0F0F0E) in Dark.
     static var appBackground: Color {
-        Color(UIColor { traits in
-            if traits.userInterfaceStyle == .dark {
-                return UIColor(red: 0.047, green: 0.055, blue: 0.082, alpha: 1.0)
-            } else {
-                return UIColor(red: 0.957, green: 0.965, blue: 0.984, alpha: 1.0)
-            }
-        })
+        adaptive(
+            light: (0.957, 0.949, 0.925, 1.0),
+            dark: (0.059, 0.059, 0.055, 1.0)
+        )
     }
 
-    /// Primary elevated card surface with crisp contrast against the canvas.
+    /// Ivory paper surface (#FDFCF9) in Light, warm charcoal (#181715) in Dark.
     static var surface: Color {
-        Color(UIColor { traits in
-            if traits.userInterfaceStyle == .dark {
-                return UIColor(red: 0.094, green: 0.110, blue: 0.157, alpha: 1.0)
-            } else {
-                return UIColor.white
-            }
-        })
+        adaptive(
+            light: (0.992, 0.988, 0.976, 1.0),
+            dark: (0.094, 0.090, 0.082, 1.0)
+        )
     }
 
-    /// Nested / secondary surface inside cards.
+    /// Subtle elevated stone surface (#EDEAE2 / #22201D).
     static var elevated: Color {
-        Color(UIColor { traits in
-            if traits.userInterfaceStyle == .dark {
-                return UIColor(red: 0.133, green: 0.153, blue: 0.212, alpha: 1.0)
-            } else {
-                return UIColor(red: 0.945, green: 0.957, blue: 0.980, alpha: 1.0)
-            }
-        })
+        adaptive(
+            light: (0.929, 0.918, 0.886, 1.0),
+            dark: (0.133, 0.125, 0.114, 1.0)
+        )
+    }
+
+    static var inkPrimary: Color {
+        adaptive(
+            light: (0.094, 0.090, 0.082, 1.0),
+            dark: (0.953, 0.945, 0.922, 1.0)
+        )
+    }
+
+    static var inkSecondary: Color {
+        adaptive(
+            light: (0.471, 0.455, 0.424, 1.0),
+            dark: (0.557, 0.541, 0.502, 1.0)
+        )
+    }
+
+    static var inkTertiary: Color {
+        adaptive(
+            light: (0.671, 0.651, 0.616, 1.0),
+            dark: (0.369, 0.357, 0.329, 1.0)
+        )
+    }
+
+    static var hairline: Color {
+        adaptive(
+            light: (0.094, 0.090, 0.082, 0.075),
+            dark: (1.000, 0.973, 0.922, 0.090)
+        )
+    }
+
+    static var sage: Color {
+        adaptive(
+            light: (0.184, 0.435, 0.333, 1.0),
+            dark: (0.322, 0.718, 0.533, 1.0)
+        )
+    }
+
+    static var terracotta: Color {
+        adaptive(
+            light: (0.722, 0.325, 0.165, 1.0),
+            dark: (0.878, 0.478, 0.373, 1.0)
+        )
     }
 
     static var fill: Color { Color(.tertiarySystemFill) }
     static var quaternaryFill: Color { Color(.quaternarySystemFill) }
-    static var separator: Color { Color(.separator) }
+    static var separator: Color { hairline }
     static var elevatedBackground: Color { elevated }
     static var cardBackground: Color { surface }
 
-    static let accent = Color(red: 0.20, green: 0.48, blue: 0.96)
-    static let primaryActionFill = Color(red: 0.16, green: 0.42, blue: 0.92)
-    static let success = Color(red: 0.13, green: 0.72, blue: 0.45)
-    static let warning = Color(red: 0.95, green: 0.58, blue: 0.12)
-    static let danger = Color(red: 0.92, green: 0.26, blue: 0.28)
+    static var accent: Color { sage }
+    static var primaryActionFill: Color { inkPrimary }
+    static var success: Color { sage }
+    static var warning: Color { terracotta }
+    static let danger = Color(red: 0.85, green: 0.25, blue: 0.24)
 
-    /// Refined module palette.
+    /// Restrained module accent tokens.
     static func moduleColor(for featureID: String) -> Color {
         switch featureID {
-        case "uttracker": return Color(red: 0.28, green: 0.42, blue: 0.96)
-        case "expense-assistant": return Color(red: 0.94, green: 0.52, blue: 0.14)
-        case "qinglong-management": return Color(red: 0.12, green: 0.70, blue: 0.52)
-        case "webdav": return Color(red: 0.16, green: 0.56, blue: 0.96)
-        case "currency": return Color(red: 0.08, green: 0.66, blue: 0.74)
-        case "utilities": return .secondary
-        case "hidden-space": return Color(red: 0.56, green: 0.34, blue: 0.94)
-        default: return accent
+        case "uttracker": return sage
+        case "expense-assistant": return terracotta
+        case "qinglong-management": return sage
+        case "webdav": return inkPrimary
+        case "utilities": return inkSecondary
+        case "hidden-space": return Color(red: 0.46, green: 0.36, blue: 0.72)
+        default: return sage
         }
     }
 }
 
-// MARK: - Ambient Canvas Backdrop
+// MARK: - Pure Paper Backdrop
 
-/// Subtle editorial backdrop: gives depth and gentle light falloff without visual noise.
 struct OrbitCanvasBackground: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     var body: some View {
-        ZStack {
-            ESUI.appBackground
-
-            GeometryReader { proxy in
-                let width = proxy.size.width
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [
-                                ESUI.accent.opacity(colorScheme == .dark ? 0.16 : 0.08),
-                                Color.indigo.opacity(colorScheme == .dark ? 0.06 : 0.03),
-                                .clear
-                            ],
-                            center: .center,
-                            startRadius: 4,
-                            endRadius: width * 0.72
-                        )
-                    )
-                    .frame(width: width * 1.2, height: width * 1.2)
-                    .offset(x: width * 0.22, y: -width * 0.45)
-                    .allowsHitTesting(false)
-            }
-        }
-        .ignoresSafeArea()
+        ESUI.appBackground
+            .ignoresSafeArea()
     }
 }
 
@@ -171,7 +188,7 @@ enum ESMotion {
     }
 
     static var content: Animation {
-        reduceMotion ? .easeOut(duration: 0.16) : .spring(duration: 0.34, bounce: 0.08)
+        reduceMotion ? .easeOut(duration: 0.16) : .spring(duration: 0.36, bounce: 0.08)
     }
 
     static var value: Animation {
@@ -197,7 +214,7 @@ enum ESMotion {
     }
 }
 
-// MARK: - Button Style
+// MARK: - Button Styles
 
 struct ESCardButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -206,9 +223,9 @@ struct ESCardButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.92 : 1)
-            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.982 : 1))
-            .animation(reduceMotion ? nil : ESMotion.press, value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.94 : 1)
+            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.985 : 1))
+            .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0.15), value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, isPressed in
                 guard haptics, isPressed else { return }
                 ESHaptics.tap()
@@ -216,7 +233,23 @@ struct ESCardButtonStyle: ButtonStyle {
     }
 }
 
-// MARK: - Card & Surface Modifiers
+struct AtelierCardPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var haptics: Bool = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.96 : 1)
+            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.985 : 1))
+            .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0.15), value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, isPressed in
+                guard haptics, isPressed else { return }
+                ESHaptics.tap()
+            }
+    }
+}
+
+// MARK: - Paper Surface Modifiers
 
 private struct OrbitSurfaceModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
@@ -231,33 +264,19 @@ private struct OrbitSurfaceModifier: ViewModifier {
                     .overlay {
                         if let tint {
                             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [
-                                            tint.opacity(colorScheme == .dark ? 0.14 : 0.07),
-                                            .clear
-                                        ],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                )
+                                .fill(tint.opacity(colorScheme == .dark ? 0.08 : 0.04))
                         }
                     }
                     .shadow(
-                        color: .black.opacity(colorScheme == .dark ? 0.24 : 0.045),
-                        radius: colorScheme == .dark ? 16 : 14,
+                        color: .black.opacity(colorScheme == .dark ? 0.28 : 0.045),
+                        radius: colorScheme == .dark ? 22 : 28,
                         x: 0,
-                        y: colorScheme == .dark ? 8 : 5
+                        y: 12
                     )
             }
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(
-                        colorScheme == .dark
-                            ? Color.white.opacity(0.085)
-                            : Color.black.opacity(0.055),
-                        lineWidth: 0.75
-                    )
+                    .strokeBorder(ESUI.hairline, lineWidth: 0.75)
             }
     }
 }
@@ -523,23 +542,14 @@ struct ESFeatureIcon: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.30, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            color.opacity(0.18),
-                            color.opacity(0.09)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
+                .fill(color.opacity(0.11))
                 .overlay(
                     RoundedRectangle(cornerRadius: size * 0.30, style: .continuous)
-                        .strokeBorder(color.opacity(0.18), lineWidth: 0.6)
+                        .strokeBorder(color.opacity(0.16), lineWidth: 0.6)
                 )
 
             Image(systemName: systemName)
-                .font(.system(size: size * 0.43, weight: .semibold))
+                .font(.system(size: size * 0.42, weight: .medium))
                 .foregroundStyle(color)
         }
         .frame(width: size, height: size)
@@ -587,7 +597,7 @@ struct ESStatusBadge: View {
             .foregroundStyle(tone.color)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
-            .background(Capsule().fill(tone.color.opacity(0.12)))
+            .background(Capsule().fill(tone.color.opacity(0.11)))
             .overlay(
                 Capsule()
                     .stroke(tone.color.opacity(0.18), lineWidth: 0.5)
@@ -631,11 +641,11 @@ struct ESStatusBanner: View {
         .padding(ESUI.Space.md)
         .background(
             RoundedRectangle(cornerRadius: ESUI.cardCornerRadius, style: .continuous)
-                .fill(tone.color.opacity(0.09))
+                .fill(tone.color.opacity(0.08))
         )
         .overlay(
             RoundedRectangle(cornerRadius: ESUI.cardCornerRadius, style: .continuous)
-                .stroke(tone.color.opacity(0.20), lineWidth: 0.6)
+                .stroke(tone.color.opacity(0.18), lineWidth: 0.6)
         )
         .accessibilityElement(children: .combine)
     }

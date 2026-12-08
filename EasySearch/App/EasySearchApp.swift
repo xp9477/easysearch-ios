@@ -57,9 +57,6 @@ final class AppNavigationState: ObservableObject {
         case "qinglong":
             openModule("qinglong-management")
             return true
-        case "currency":
-            openModule("currency")
-            return true
         case "settings":
             openSettings()
             return true
@@ -87,7 +84,7 @@ struct EasySearchApp: App {
                 .environmentObject(registry)
                 .environmentObject(statusCenter)
                 .environmentObject(CloudSyncViewModel.shared)
-                .tint(ESUI.accent)
+                .tint(ESUI.sage)
                 .onAppear {
                     statusCenter.attach(registry: registry)
                     ShareActionRegistry.register(WebDAVStoreShareAction())
@@ -128,7 +125,11 @@ enum RemovedFeatureData {
         "email-assistant.persisted-state.v3",
         "imageTranslate.targetLanguage",
         "imageTranslate.ai.baseURL",
-        "imageTranslate.deepseek.model"
+        "imageTranslate.deepseek.model",
+        "currencyConverter.cachedRates.v2",
+        "currencyConverter.cachedDate.v2",
+        "currencyConverter.cachedRate",
+        "currencyConverter.cachedDate"
     ]
 
     static func cleanup(
@@ -140,7 +141,7 @@ enum RemovedFeatureData {
         // Clean up removed feature IDs from persisted module ordering if present.
         let orderKey = "featureRegistry.moduleFeatureOrder"
         if let savedOrder = userDefaults.stringArray(forKey: orderKey) {
-            let pruned = savedOrder.filter { $0 != "training-log" && $0 != "easysearch" }
+            let pruned = savedOrder.filter { $0 != "training-log" && $0 != "easysearch" && $0 != "currency" }
             if pruned != savedOrder {
                 userDefaults.set(pruned, forKey: orderKey)
             }
