@@ -19,8 +19,12 @@ struct HiddenJavDBWatchSite: Identifiable, Hashable {
         HiddenJavDBWatchSite(name: "MISSAV", urlTemplate: HiddenMissAVDomainConfiguration.currentMovieTemplate())
     }
 
+    static var javGuru: HiddenJavDBWatchSite {
+        HiddenJavDBWatchSite(name: "Jav.Guru", urlTemplate: "https://jav.guru/?s={{code}}")
+    }
+
     static var defaultSites: [HiddenJavDBWatchSite] {
-        [.missAV]
+        [.missAV, .javGuru]
     }
 
     var launchMode: LaunchMode {
@@ -38,7 +42,9 @@ struct HiddenJavDBWatchSite: Identifiable, Hashable {
         let code = HiddenJavDBWatchSite.normalizedCode(rawCode)
         guard !code.isEmpty else { return nil }
         let formattedCode: String
-        if name == "FANZA 動画" {
+        if name == "MISSAV" {
+            formattedCode = code.lowercased()
+        } else if name == "FANZA 動画" {
             formattedCode = HiddenJavDBWatchSite.fanzaCode(from: code)
         } else if name == "JavBus" && code.uppercased().hasPrefix("MIUM") {
             formattedCode = "300" + code

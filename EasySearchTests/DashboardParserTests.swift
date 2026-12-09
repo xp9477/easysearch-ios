@@ -265,4 +265,71 @@ final class DashboardParserTests: XCTestCase {
 
         XCTAssertEqual(issue.kind, .parsing)
     }
+
+    func testPlaybackIssuePresentationHandlesMissAV403Verification() {
+        let issue = HiddenPlaybackIssuePresentation(
+            message: "MISSAV 需要网页验证（403）",
+            errorCode: -36,
+            userInfo: ["HTTPStatusCode": 403]
+        )
+
+        XCTAssertEqual(issue.kind, .missAVVerificationRequired)
+        XCTAssertEqual(issue.primaryActionTitle, "打开网页播放")
+        XCTAssertEqual(issue.secondaryActionTitle, "重试")
+    }
+
+    func testMissAVPackedScriptWithEmptyDictionarySlotsAndMultipleEvalBlocks() throws {
+        let html = #"""
+        <script>
+        eval(function(p,a,c,k,e,d){return p}('0=\'1\';',2,2,'banner|noop'.split('|'),0,{}))
+        </script>
+        <script>
+        eval(function(p,a,c,k,e,d){return p}('a=\'7://6.5/4-3/9/8.0\';',11,11,'m3u8||unused|411c|0c73d32d|com|surrit|https|video|1280x720|source1280'.split('|'),0,{}))
+        </script>
+        """#
+        let pageURL = try XCTUnwrap(URL(string: "https://missav123.com/cn/ssis-001"))
+
+        let streamURL = HiddenMissAVPlaybackResolver.extractPrimaryStreamURL(from: html, pageURL: pageURL)
+
+        XCTAssertEqual(
+            streamURL?.absoluteString,
+            "https://surrit.com/0c73d32d-411c/1280x720/video.m3u8"
+        )
+    }
+
+    func testMissAVEscapedURLStreamExtractionNormalizesSlashes() throws {
+        let html = #"""
+        <script>
+        window.__PLAYER__ = {"playlist":"https:\/\/surrit.com\/abc-123\/playlist.m3u8","hd":"https:\/\/surrit.com\/abc-123\/1280x720\/video.m3u8"};
+        </script>
+        """#
+        let pageURL = try XCTUnwrap(URL(string: "https://missav123.com/cn/abc-123"))
+
+        let candidates = HiddenMissAVPlaybackResolver.extractStreamCandidates(from: html, pageURL: pageURL)
+
+        XCTAssertEqual(
+            candidates.map(\.absoluteString),
+            [
+                "https://surrit.com/abc-123/1280x720/video.m3u8",
+                "https://surrit.com/abc-123/playlist.m3u8"
+            ]
+        )
+    }
+
+    func testJavGuruArticleURLSelectionPrefersMatchingCode() throws {
+        let html = #"""
+        <a href="https://jav.guru/999999/other-movie/">Other</a>
+        <a href="https://jav.guru/134963/ssis-001-sample-title/">SSIS-001</a>
+        """#
+
+        let url = HiddenJavDBAPI.extractJavGuruArticleURL(from: html, preferredCode: "SSIS-001")
+
+        XCTAssertEqual(url?.absoluteString, "https://jav.guru/134963/ssis-001-sample-title/")
+    }
+
+    func testMissAVWatchSiteUsesLowercaseMovieCode() {
+        let url = HiddenJavDBWatchSite.missAV.url(for: "SSIS-001")
+
+        XCTAssertEqual(url?.path, "/cn/ssis-001")
+    }
 }

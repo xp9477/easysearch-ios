@@ -15,6 +15,7 @@ struct HiddenSharedPlayerItem: Identifiable, Hashable {
     let refererURL: URL
     let startPositionSeconds: Double
     let markerPositions: [Double]
+    var fallbackStreamURLs: [URL] = []
     let id = UUID()
 }
 
@@ -27,6 +28,7 @@ struct HiddenPlaybackSaveResult {
 struct HiddenSharedWebPageItem: Identifiable, Hashable {
     let title: String
     let url: URL
+    var autoSwitchToNativePlayer = false
     let id = UUID()
 }
 
@@ -44,11 +46,12 @@ struct HiddenSharedSeekThumbnailConfiguration: Sendable {
 }
 
 enum HiddenMissAVPlaybackTarget {
-    case stream(URL, URL)
+    case stream(URL, URL, [URL])
 }
 
 enum HiddenPlaybackIssueKind: Equatable {
     case javDBAgeConfirmation
+    case missAVVerificationRequired
     case missAVUnavailable
     case parsing
     case network
@@ -85,11 +88,19 @@ struct HiddenPlaybackIssuePresentation: Equatable {
             secondaryActionTitle = "打开确认页"
             systemImage = "checkmark.shield"
             tone = .accent
+        } else if errorCode == -36 || (normalized.contains("MISSAV") && (statusCode == 403 || statusCode == 503 || message.contains("验证") || normalized.contains("403") || normalized.contains("503"))) {
+            kind = .missAVVerificationRequired
+            title = "需要网页验证"
+            self.message = "MissAV 触发了网页验证。在内置浏览器完成验证后将自动播放，也可改用 Jav.Guru 播放。"
+            primaryActionTitle = "打开网页播放"
+            secondaryActionTitle = "重试"
+            systemImage = "safari"
+            tone = .accent
         } else if normalized.contains("MISSAV"),
                   statusCode == 451 || normalized.contains("451") || normalized.contains("页面请求失败") {
             kind = .missAVUnavailable
             title = "当前域名不可用"
-            self.message = "已尝试备用域名。仍失败时可切换 MissAV 域名后重试。"
+            self.message = "已尝试备用域名。仍失败时可切换 MissAV 域名或打开网页播放。"
             primaryActionTitle = "重试"
             secondaryActionTitle = "修改域名"
             systemImage = "network.slash"
@@ -97,7 +108,7 @@ struct HiddenPlaybackIssuePresentation: Equatable {
         } else if message.contains("解析") || message.contains("未解析") {
             kind = .parsing
             title = "页面解析失败"
-            self.message = "页面结构可能已变化，请稍后重试。"
+            self.message = "页面结构可能已变化，可尝试直接打开网页播放或稍后重试。"
             primaryActionTitle = "重试"
             secondaryActionTitle = nil
             systemImage = "doc.text.magnifyingglass"
@@ -284,7 +295,7 @@ enum HiddenMissAVPlaybackResolver {
 
     static func resolvePlaybackTarget(pageURL: URL) async throws -> HiddenMissAVPlaybackTarget {
         let resolvedStream = try await resolvePrimaryStream(pageURL: pageURL)
-        return .stream(resolvedStream.streamURL, resolvedStream.refererURL)
+        return .stream(resolvedStream.streamURL, resolvedStream.refererURL, resolvedStream.fallbackURLs)
     }
 
     static func resolvePrimaryStreamURL(pageURL: URL) async throws -> URL {
@@ -303,12 +314,21 @@ enum HiddenMissAVPlaybackResolver {
     }
 
     static func fetchHTML(from url: URL) async throws -> String {
+        try await fetchHTMLDocument(from: url).html
+    }
+
+    private static func fetchHTMLDocument(from url: URL) async throws -> (html: String, finalURL: URL) {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.httpShouldHandleCookies = true
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
         request.setValue("zh-CN,zh;q=0.9,en;q=0.7", forHTTPHeaderField: "Accept-Language")
         request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
         request.setValue("no-cache", forHTTPHeaderField: "Pragma")
+
+        if let cookieField = cookieHeader(for: url) {
+            request.setValue(cookieField, forHTTPHeaderField: "Cookie")
+        }
 
         let (data, response) = try await session.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
@@ -319,7 +339,18 @@ enum HiddenMissAVPlaybackResolver {
             )
         }
 
+        let finalURL = httpResponse.url ?? url
         guard (200...299).contains(httpResponse.statusCode) else {
+            if httpResponse.statusCode == 403 || httpResponse.statusCode == 503 {
+                throw NSError(
+                    domain: "HiddenMissAVPlaybackResolver",
+                    code: -36,
+                    userInfo: [
+                        NSLocalizedDescriptionKey: "MISSAV 需要网页验证（\(httpResponse.statusCode)）",
+                        "HTTPStatusCode": httpResponse.statusCode
+                    ]
+                )
+            }
             throw NSError(
                 domain: "HiddenMissAVPlaybackResolver",
                 code: -3,
@@ -341,18 +372,36 @@ enum HiddenMissAVPlaybackResolver {
             )
         }
 
-        return html
+        if HiddenJavDBAPI.isCloudflareChallengeHTML(html) {
+            throw NSError(
+                domain: "HiddenMissAVPlaybackResolver",
+                code: -36,
+                userInfo: [
+                    NSLocalizedDescriptionKey: "MISSAV 需要网页验证",
+                    "HTTPStatusCode": httpResponse.statusCode
+                ]
+            )
+        }
+
+        return (html, finalURL)
     }
 
-    private static func resolvePrimaryStream(pageURL: URL) async throws -> (streamURL: URL, refererURL: URL) {
+    private static func cookieHeader(for url: URL) -> String? {
+        let cookies = HTTPCookieStorage.shared.cookies(for: url) ?? []
+        guard !cookies.isEmpty else { return nil }
+        return HTTPCookie.requestHeaderFields(with: cookies)["Cookie"]
+    }
+
+    private static func resolvePrimaryStream(pageURL: URL) async throws -> (streamURL: URL, refererURL: URL, fallbackURLs: [URL]) {
         var lastError: Error?
         var parsingError: Error?
 
         for candidateURL in HiddenMissAVDomainConfiguration.playbackCandidateURLs(for: pageURL) {
             do {
-                let html = try await fetchHTML(from: candidateURL)
-                if let streamURL = extractPrimaryStreamURL(from: html, pageURL: candidateURL) {
-                    return (streamURL, candidateURL)
+                let document = try await fetchHTMLDocument(from: candidateURL)
+                let candidates = extractStreamCandidates(from: document.html, pageURL: document.finalURL)
+                if let streamURL = candidates.first {
+                    return (streamURL, document.finalURL, Array(candidates.dropFirst()))
                 }
 
                 parsingError = NSError(
@@ -455,44 +504,68 @@ enum HiddenMissAVPlaybackResolver {
     }
 
     static func extractPrimaryStreamURL(from html: String, pageURL: URL) -> URL? {
+        extractStreamCandidates(from: html, pageURL: pageURL).first
+    }
+
+    static func extractStreamCandidates(from html: String, pageURL: URL) -> [URL] {
         var candidates: [String] = []
+        let m3u8Pattern = #"((?:https?:)?//[^"'\s\\<>]+\.m3u8(?:\?[^"'\s\\<>]*)?)"#
 
-        let direct = HiddenMissAVHTMLParser.regexCaptureAll(
-            pattern: #"(https?://[^"'\s]+\.m3u8(?:\?[^"'\s]*)?)"#,
-            in: html,
-            dotMatchesLine: true
-        )
-        candidates.append(contentsOf: direct)
-
-        let decodedBlocks = decodeEvalBlocks(from: html)
-        for block in decodedBlocks {
-            let urls = HiddenMissAVHTMLParser.regexCaptureAll(
-                pattern: #"(https?://[^"'\s]+\.m3u8(?:\?[^"'\s]*)?)"#,
-                in: block,
+        let sources = [html] + decodeEvalBlocks(from: html)
+        for source in sources {
+            candidates.append(contentsOf: HiddenMissAVHTMLParser.regexCaptureAll(
+                pattern: m3u8Pattern,
+                in: source,
                 dotMatchesLine: true
-            )
-            candidates.append(contentsOf: urls)
+            ))
+
+            let unescaped = source
+                .replacingOccurrences(of: #"\/"#, with: "/")
+                .replacingOccurrences(of: #"\\u0026"#, with: "&")
+                .replacingOccurrences(of: #"\u0026"#, with: "&")
+            if unescaped != source {
+                candidates.append(contentsOf: HiddenMissAVHTMLParser.regexCaptureAll(
+                    pattern: m3u8Pattern,
+                    in: unescaped,
+                    dotMatchesLine: true
+                ))
+            }
         }
 
         let normalized = candidates.compactMap { HiddenMissAVHTMLParser.normalizedExternalURL(from: $0, relativeTo: pageURL) }
-        return prioritizedStreamCandidates(normalized).first
+        return prioritizedStreamCandidates(normalized)
     }
 
     private static func decodeEvalBlocks(from html: String) -> [String] {
-        let payloads = HiddenMissAVHTMLParser.regexFirstGroups(
-            pattern: #"eval\(function\(p,a,c,k,e,d\)\{.*?\}\('(.+?)',(\d+),(\d+),'(.+?)'\.split\('\|'\),0,\{\}\)\)"#,
-            in: html,
-            dotMatchesLine: true
-        )
-
-        guard let payloads, payloads.count == 4,
-              let base = Int(payloads[1]),
-              let count = Int(payloads[2]) else {
+        let pattern = #"eval\(\s*function\(p,a,c,k,e,d\)\{.*?\}\(\s*'((?:[^'\\]|\\.)*)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*'((?:[^'\\]|\\.)*)'\.split\(\s*'\|'\s*\)(?:\s*,\s*0\s*,\s*\{\s*\})?\s*\)\s*\)"#
+        guard let regex = try? NSRegularExpression(
+            pattern: pattern,
+            options: [.caseInsensitive, .dotMatchesLineSeparators]
+        ) else {
             return []
         }
 
-        let dictionary = payloads[3].split(separator: "|").map(String.init)
-        return [unpackPAckerPayload(payloads[0], base: base, count: count, dictionary: dictionary)]
+        let range = NSRange(html.startIndex..<html.endIndex, in: html)
+        return regex.matches(in: html, options: [], range: range).compactMap { match in
+            guard match.numberOfRanges >= 5,
+                  let payloadRange = Range(match.range(at: 1), in: html),
+                  let baseRange = Range(match.range(at: 2), in: html),
+                  let countRange = Range(match.range(at: 3), in: html),
+                  let dictRange = Range(match.range(at: 4), in: html),
+                  let base = Int(html[baseRange]),
+                  let count = Int(html[countRange]) else {
+                return nil
+            }
+
+            let payload = String(html[payloadRange])
+                .replacingOccurrences(of: #"\'"#, with: "'")
+                .replacingOccurrences(of: #"\\""#, with: "\"")
+                .replacingOccurrences(of: #"\\\\"#, with: #"\"#)
+            let dictionary = String(html[dictRange])
+                .split(separator: "|", omittingEmptySubsequences: false)
+                .map(String.init)
+            return unpackPAckerPayload(payload, base: base, count: count, dictionary: dictionary)
+        }
     }
 
     private static func unpackPAckerPayload(_ payload: String, base: Int, count: Int, dictionary: [String]) -> String {
@@ -508,10 +581,11 @@ enum HiddenMissAVPlaybackResolver {
                 }
                 let token = toBaseString(index, base: base)
                 let escapedToken = NSRegularExpression.escapedPattern(for: token)
+                let escapedReplacement = NSRegularExpression.escapedTemplate(for: replacement)
                 result = result.replacingOccurrences(
                     of: "\\b\(escapedToken)\\b",
-                    with: replacement,
-                    options: [.regularExpression, .caseInsensitive]
+                    with: escapedReplacement,
+                    options: [.regularExpression]
                 )
             }
         }
@@ -605,14 +679,21 @@ struct HiddenSharedVideoPlayerView: View {
     let item: HiddenSharedPlayerItem
     let onSavePlaybackPosition: (HiddenSharedPlayerItem, Double) -> HiddenPlaybackSaveResult
     var showsPlaybackSaveControls = true
+    var onRetryStream: (() async throws -> (streamURL: URL, refererURL: URL, fallbackURLs: [URL]))? = nil
+    var onOpenWebFallback: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var player: AVPlayer
+    @State private var activeStreamURL: URL
+    @State private var activeRefererURL: URL
+    @State private var remainingFallbackURLs: [URL]
     @State private var appliedPlaybackRate: Float = 1.0
     @State private var isMuted = true
     @State private var showUnmuteConfirm = false
     @State private var isPlaying = true
-    @State private var isBuffering = false
+    @State private var isBuffering = true
+    @State private var playbackErrorMessage: String?
+    @State private var isRetryingStream = false
     @State private var currentTime: Double = 0
     @State private var duration: Double = 0
     @State private var isScrubbing = false
@@ -647,29 +728,44 @@ struct HiddenSharedVideoPlayerView: View {
     init(
         item: HiddenSharedPlayerItem,
         onSavePlaybackPosition: @escaping (HiddenSharedPlayerItem, Double) -> HiddenPlaybackSaveResult,
-        showsPlaybackSaveControls: Bool = true
+        showsPlaybackSaveControls: Bool = true,
+        onRetryStream: (() async throws -> (streamURL: URL, refererURL: URL, fallbackURLs: [URL]))? = nil,
+        onOpenWebFallback: (() -> Void)? = nil
     ) {
         self.item = item
         self.onSavePlaybackPosition = onSavePlaybackPosition
         self.showsPlaybackSaveControls = showsPlaybackSaveControls
+        self.onRetryStream = onRetryStream
+        self.onOpenWebFallback = onOpenWebFallback
 
-        let headers: [String: String] = [
-            "Referer": item.refererURL.absoluteString,
-            "Origin": "\(item.refererURL.scheme ?? "https")://\(item.refererURL.host ?? HiddenMissAVDomainConfiguration.currentHost())",
-            "User-Agent": HiddenMissAVPlaybackResolver.userAgent
-        ]
-        let asset = AVURLAsset(
-            url: item.streamURL,
-            options: [
-                "AVURLAssetHTTPHeaderFieldsKey": headers
-            ]
-        )
-        let playerItem = AVPlayerItem(asset: asset)
-        playerItem.preferredForwardBufferDuration = 12
+        let playerItem = Self.makePlayerItem(streamURL: item.streamURL, refererURL: item.refererURL)
         let player = AVPlayer(playerItem: playerItem)
         player.automaticallyWaitsToMinimizeStalling = true
         _player = State(initialValue: player)
+        _activeStreamURL = State(initialValue: item.streamURL)
+        _activeRefererURL = State(initialValue: item.refererURL)
+        _remainingFallbackURLs = State(initialValue: item.fallbackStreamURLs.filter { $0.absoluteString != item.streamURL.absoluteString })
         _markerPositions = State(initialValue: Self.normalizedMarkerPositions(item.markerPositions))
+    }
+
+    private static func makePlayerItem(streamURL: URL, refererURL: URL) -> AVPlayerItem {
+        let headers: [String: String] = [
+            "Referer": refererURL.absoluteString,
+            "Origin": "\(refererURL.scheme ?? "https")://\(refererURL.host ?? HiddenMissAVDomainConfiguration.currentHost())",
+            "User-Agent": HiddenMissAVPlaybackResolver.userAgent
+        ]
+        var options: [String: Any] = [
+            "AVURLAssetHTTPHeaderFieldsKey": headers
+        ]
+        let cookies = (HTTPCookieStorage.shared.cookies(for: streamURL) ?? [])
+            + (HTTPCookieStorage.shared.cookies(for: refererURL) ?? [])
+        if !cookies.isEmpty {
+            options[AVURLAssetHTTPCookiesKey] = cookies
+        }
+        let asset = AVURLAsset(url: streamURL, options: options)
+        let playerItem = AVPlayerItem(asset: asset)
+        playerItem.preferredForwardBufferDuration = 12
+        return playerItem
     }
 
     var body: some View {
@@ -699,6 +795,10 @@ struct HiddenSharedVideoPlayerView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .opacity(controlsVisible ? 1 : 0)
             .allowsHitTesting(controlsVisible)
+
+            if let playbackErrorMessage {
+                playbackErrorOverlay(message: playbackErrorMessage)
+            }
 
             if shouldShowPlaybackRateHUD {
                 playbackRateHUD
@@ -736,6 +836,14 @@ struct HiddenSharedVideoPlayerView: View {
         }
         .onReceive(Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()) { _ in
             syncPlaybackState()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemFailedToPlayToEndTime)) { notification in
+            guard let failedItem = notification.object as? AVPlayerItem,
+                  failedItem === player.currentItem else {
+                return
+            }
+            let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+            handlePlayerItemFailure(failedItem, explicitError: error)
         }
         .alert("开启声音", isPresented: $showUnmuteConfirm) {
             Button("取消", role: .cancel) {}
@@ -1128,6 +1236,11 @@ struct HiddenSharedVideoPlayerView: View {
     }
 
     private func syncPlaybackState() {
+        if let currentItem = player.currentItem, currentItem.status == .failed {
+            handlePlayerItemFailure(currentItem, explicitError: currentItem.error)
+            return
+        }
+
         let latestDuration = CMTimeGetSeconds(player.currentItem?.duration ?? .invalid)
         if latestDuration.isFinite, latestDuration > 0 {
             duration = latestDuration
@@ -1142,8 +1255,133 @@ struct HiddenSharedVideoPlayerView: View {
             }
         }
 
-        isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
-        isPlaying = player.timeControlStatus != .paused
+        let isReady = player.currentItem?.status == .readyToPlay
+        isBuffering = playbackErrorMessage == nil && (player.timeControlStatus == .waitingToPlayAtSpecifiedRate || (!isReady && isPlaying))
+        isPlaying = playbackErrorMessage == nil && player.timeControlStatus != .paused
+    }
+
+    private func handlePlayerItemFailure(_ failedItem: AVPlayerItem, explicitError: Error?) {
+        if let nextStreamURL = remainingFallbackURLs.first {
+            remainingFallbackURLs.removeFirst()
+            switchPlayerStream(to: nextStreamURL, refererURL: activeRefererURL)
+            return
+        }
+
+        let event = failedItem.errorLog()?.events.last
+        let statusCodeSuffix: String
+        if let event, event.errorStatusCode != 0 {
+            statusCodeSuffix = "（HTTP \(event.errorStatusCode)）"
+        } else {
+            statusCodeSuffix = ""
+        }
+
+        let baseMessage = explicitError?.localizedDescription
+            ?? failedItem.error?.localizedDescription
+            ?? event?.errorComment
+            ?? "视频流加载失败"
+        playbackErrorMessage = "\(baseMessage)\(statusCodeSuffix)"
+        isBuffering = false
+        isPlaying = false
+        controlsVisible = true
+        controlsAutoHideTask?.cancel()
+    }
+
+    private func switchPlayerStream(to streamURL: URL, refererURL: URL) {
+        playbackErrorMessage = nil
+        activeStreamURL = streamURL
+        activeRefererURL = refererURL
+        isBuffering = true
+        isPlaying = true
+        let nextItem = Self.makePlayerItem(streamURL: streamURL, refererURL: refererURL)
+        player.replaceCurrentItem(with: nextItem)
+        player.isMuted = isMuted
+        applyPlayerRateImmediately(appliedPlaybackRate)
+        player.play()
+        scheduleControlsAutoHide()
+    }
+
+    private func retryPlayback() async {
+        guard !isRetryingStream else { return }
+        isRetryingStream = true
+        defer { isRetryingStream = false }
+
+        if let onRetryStream {
+            do {
+                let resolved = try await onRetryStream()
+                remainingFallbackURLs = resolved.fallbackURLs.filter { $0.absoluteString != resolved.streamURL.absoluteString }
+                switchPlayerStream(to: resolved.streamURL, refererURL: resolved.refererURL)
+                return
+            } catch {
+                playbackErrorMessage = error.localizedDescription
+                return
+            }
+        }
+
+        switchPlayerStream(to: activeStreamURL, refererURL: activeRefererURL)
+    }
+
+    @ViewBuilder
+    private func playbackErrorOverlay(message: String) -> some View {
+        VStack(spacing: 14) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 32, weight: .semibold))
+                .foregroundStyle(.yellow)
+
+            Text("视频播放失败")
+                .font(.headline.weight(.semibold))
+                .foregroundStyle(.white)
+
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.78))
+                .multilineTextAlignment(.center)
+                .lineLimit(4)
+
+            HStack(spacing: 12) {
+                Button {
+                    Task {
+                        await retryPlayback()
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        if isRetryingStream {
+                            ProgressView()
+                                .controlSize(.small)
+                                .tint(.black)
+                        }
+                        Text(isRetryingStream ? "重试中…" : "重试")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .background(Color.white, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(isRetryingStream)
+
+                if let onOpenWebFallback {
+                    Button {
+                        onOpenWebFallback()
+                    } label: {
+                        Text("网页内播放")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 10)
+                            .background(Color.white.opacity(0.18), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(22)
+        .frame(maxWidth: 320)
+        .background(Color.black.opacity(0.84), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(Color.white.opacity(0.18), lineWidth: 1)
+        )
     }
 
     private func toggleControlsVisibility() {
@@ -1209,7 +1447,19 @@ struct HiddenSharedVideoPlayerView: View {
     private func saveFavoritePlaybackPosition() {
         let latestTime = isScrubbing ? scrubPosition : currentTime
         let positionSeconds = max(0, latestTime.isFinite ? latestTime : CMTimeGetSeconds(player.currentTime()))
-        let saveResult = onSavePlaybackPosition(item, positionSeconds)
+        let currentItemSnapshot = HiddenSharedPlayerItem(
+            resourceID: item.resourceID,
+            title: item.title,
+            code: item.code,
+            coverURL: item.coverURL,
+            sourceName: item.sourceName,
+            streamURL: activeStreamURL,
+            refererURL: activeRefererURL,
+            startPositionSeconds: item.startPositionSeconds,
+            markerPositions: item.markerPositions,
+            fallbackStreamURLs: item.fallbackStreamURLs
+        )
+        let saveResult = onSavePlaybackPosition(currentItemSnapshot, positionSeconds)
         markerPositions = Self.normalizedMarkerPositions(saveResult.markerPositions)
         recentlySavedResult = saveResult
         recentlySavedPosition = saveResult.savedPositionSeconds
@@ -1479,11 +1729,16 @@ private final class HiddenSharedWebViewState: ObservableObject {
     @Published var isLoading = true
     @Published var pageTitle = ""
     @Published var currentURL: URL?
+    @Published var canGoBack = false
+    @Published var loadErrorMessage: String?
+    @Published var detectedStream: (streamURL: URL, refererURL: URL, fallbackURLs: [URL])?
     @Published var reloadToken = UUID()
+    @Published var goBackToken = UUID()
 }
 
 struct HiddenSharedWebPageView: View {
     let item: HiddenSharedWebPageItem
+    var onResolvedStream: ((URL, URL, [URL]) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @StateObject private var webState = HiddenSharedWebViewState()
@@ -1492,8 +1747,46 @@ struct HiddenSharedWebPageView: View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
 
-            HiddenSharedWebBrowserView(url: item.url, state: webState)
-                .ignoresSafeArea()
+            HiddenSharedWebBrowserView(
+                url: item.url,
+                autoSwitchToNativePlayer: item.autoSwitchToNativePlayer,
+                state: webState,
+                onResolvedStream: onResolvedStream
+            )
+            .ignoresSafeArea()
+
+            if let loadErrorMessage = webState.loadErrorMessage {
+                VStack(spacing: 14) {
+                    Image(systemName: "wifi.exclamationmark")
+                        .font(.system(size: 30, weight: .semibold))
+                        .foregroundStyle(.yellow)
+
+                    Text("网页加载失败")
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(.white)
+
+                    Text(loadErrorMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.78))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(4)
+
+                    Button("重试") {
+                        webState.loadErrorMessage = nil
+                        webState.reloadToken = UUID()
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
+                    .background(Color.white, in: Capsule())
+                    .buttonStyle(.plain)
+                }
+                .padding(22)
+                .frame(maxWidth: 320)
+                .frame(maxHeight: .infinity)
+                .background(Color.black.opacity(0.84), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
 
             VStack(spacing: 0) {
                 LinearGradient(
@@ -1501,10 +1794,10 @@ struct HiddenSharedWebPageView: View {
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .frame(height: 136)
+                .frame(height: 144)
                 .overlay(alignment: .top) {
                     VStack(spacing: 10) {
-                        HStack(spacing: 12) {
+                        HStack(spacing: 10) {
                             Button {
                                 dismiss()
                             } label: {
@@ -1515,6 +1808,19 @@ struct HiddenSharedWebPageView: View {
                                     .background(Color.white.opacity(0.14), in: Circle())
                             }
                             .buttonStyle(.plain)
+
+                            if webState.canGoBack {
+                                Button {
+                                    webState.goBackToken = UUID()
+                                } label: {
+                                    Image(systemName: "chevron.backward")
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 36, height: 40)
+                                        .background(Color.white.opacity(0.14), in: Circle())
+                                }
+                                .buttonStyle(.plain)
+                            }
 
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(item.title)
@@ -1530,7 +1836,27 @@ struct HiddenSharedWebPageView: View {
 
                             Spacer()
 
+                            if let detectedStream = webState.detectedStream,
+                               let onResolvedStream {
+                                Button {
+                                    onResolvedStream(
+                                        detectedStream.streamURL,
+                                        detectedStream.refererURL,
+                                        detectedStream.fallbackURLs
+                                    )
+                                } label: {
+                                    Label("原生播放", systemImage: "play.fill")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.black)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 8)
+                                        .background(Color.white, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+
                             Button {
+                                webState.loadErrorMessage = nil
                                 webState.reloadToken = UUID()
                             } label: {
                                 Image(systemName: "arrow.clockwise")
@@ -1571,10 +1897,16 @@ struct HiddenSharedWebPageView: View {
 
 private struct HiddenSharedWebBrowserView: UIViewRepresentable {
     let url: URL
+    let autoSwitchToNativePlayer: Bool
     @ObservedObject var state: HiddenSharedWebViewState
+    let onResolvedStream: ((URL, URL, [URL]) -> Void)?
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(state: state)
+        Coordinator(
+            state: state,
+            autoSwitchToNativePlayer: autoSwitchToNativePlayer,
+            onResolvedStream: onResolvedStream
+        )
     }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -1592,6 +1924,9 @@ private struct HiddenSharedWebBrowserView: UIViewRepresentable {
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
+        context.coordinator.autoSwitchToNativePlayer = autoSwitchToNativePlayer
+        context.coordinator.onResolvedStream = onResolvedStream
+
         if context.coordinator.loadedURLString != url.absoluteString {
             context.coordinator.load(url: url, in: webView)
         }
@@ -1600,18 +1935,36 @@ private struct HiddenSharedWebBrowserView: UIViewRepresentable {
             context.coordinator.reloadToken = state.reloadToken
             webView.reload()
         }
+
+        if context.coordinator.goBackToken != state.goBackToken {
+            context.coordinator.goBackToken = state.goBackToken
+            if webView.canGoBack {
+                webView.goBack()
+            }
+        }
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         let state: HiddenSharedWebViewState
+        var autoSwitchToNativePlayer: Bool
+        var onResolvedStream: ((URL, URL, [URL]) -> Void)?
         var loadedURLString: String?
         var reloadToken = UUID()
+        var goBackToken = UUID()
+        private var didTriggerAutoSwitch = false
         private var progressObservation: NSKeyValueObservation?
         private var titleObservation: NSKeyValueObservation?
         private var urlObservation: NSKeyValueObservation?
+        private var canGoBackObservation: NSKeyValueObservation?
 
-        init(state: HiddenSharedWebViewState) {
+        init(
+            state: HiddenSharedWebViewState,
+            autoSwitchToNativePlayer: Bool,
+            onResolvedStream: ((URL, URL, [URL]) -> Void)?
+        ) {
             self.state = state
+            self.autoSwitchToNativePlayer = autoSwitchToNativePlayer
+            self.onResolvedStream = onResolvedStream
         }
 
         func attachObservers(to webView: WKWebView) {
@@ -1630,32 +1983,114 @@ private struct HiddenSharedWebBrowserView: UIViewRepresentable {
                     self?.state.currentURL = webView.url
                 }
             }
+            canGoBackObservation = webView.observe(\.canGoBack, options: [.initial, .new]) { [weak self] webView, _ in
+                DispatchQueue.main.async {
+                    self?.state.canGoBack = webView.canGoBack
+                }
+            }
         }
 
         func load(url: URL, in webView: WKWebView) {
             loadedURLString = url.absoluteString
+            didTriggerAutoSwitch = false
             state.isLoading = true
-            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
-            request.setValue(HiddenMissAVPlaybackResolver.userAgent, forHTTPHeaderField: "User-Agent")
-            request.setValue("zh-CN,zh;q=0.9,en;q=0.7", forHTTPHeaderField: "Accept-Language")
-            webView.load(request)
+            state.loadErrorMessage = nil
+            state.detectedStream = nil
+
+            Task { @MainActor in
+                let cookieStore = webView.configuration.websiteDataStore.httpCookieStore
+                for cookie in HTTPCookieStorage.shared.cookies(for: url) ?? [] {
+                    await withCheckedContinuation { continuation in
+                        cookieStore.setCookie(cookie) {
+                            continuation.resume()
+                        }
+                    }
+                }
+
+                var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+                request.setValue(HiddenMissAVPlaybackResolver.userAgent, forHTTPHeaderField: "User-Agent")
+                request.setValue("zh-CN,zh;q=0.9,en;q=0.7", forHTTPHeaderField: "Accept-Language")
+                webView.load(request)
+            }
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            decidePolicyFor navigationAction: WKNavigationAction,
+            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+        ) {
+            if navigationAction.targetFrame == nil {
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             state.isLoading = true
+            state.loadErrorMessage = nil
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             state.isLoading = false
             state.progress = 1
+            state.loadErrorMessage = nil
+
+            Task { @MainActor [weak self, weak webView] in
+                guard let self, let webView else { return }
+                await syncCookiesToSharedStore(from: webView)
+                await inspectLoadedPageForStream(in: webView)
+            }
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
             state.isLoading = false
+            if (error as NSError).code != NSURLErrorCancelled {
+                state.loadErrorMessage = error.localizedDescription
+            }
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             state.isLoading = false
+            if (error as NSError).code != NSURLErrorCancelled {
+                state.loadErrorMessage = error.localizedDescription
+            }
+        }
+
+        @MainActor
+        private func syncCookiesToSharedStore(from webView: WKWebView) async {
+            let cookieStore = webView.configuration.websiteDataStore.httpCookieStore
+            let cookies: [HTTPCookie] = await withCheckedContinuation { continuation in
+                cookieStore.getAllCookies { cookies in
+                    continuation.resume(returning: cookies)
+                }
+            }
+            for cookie in cookies {
+                HTTPCookieStorage.shared.setCookie(cookie)
+            }
+        }
+
+        @MainActor
+        private func inspectLoadedPageForStream(in webView: WKWebView) async {
+            guard let pageURL = webView.url else { return }
+            guard let rawHTML = try? await webView.evaluateJavaScript("document.documentElement.outerHTML") as? String,
+                  !rawHTML.isEmpty,
+                  !HiddenJavDBAPI.isCloudflareChallengeHTML(rawHTML) else {
+                return
+            }
+
+            let candidates = HiddenMissAVPlaybackResolver.extractStreamCandidates(from: rawHTML, pageURL: pageURL)
+            guard let primaryStream = candidates.first else {
+                return
+            }
+
+            let fallbacks = Array(candidates.dropFirst())
+            state.detectedStream = (primaryStream, pageURL, fallbacks)
+
+            if autoSwitchToNativePlayer, !didTriggerAutoSwitch {
+                didTriggerAutoSwitch = true
+                onResolvedStream?(primaryStream, pageURL, fallbacks)
+            }
         }
     }
 }

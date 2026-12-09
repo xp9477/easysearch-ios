@@ -237,6 +237,7 @@ struct HiddenJavDBFavoriteMoviesView: View {
     @State private var showDetails: Bool
     @State private var isResolvingRandomPlayback = false
     @State private var randomPlaybackErrorMessage: String?
+    @State private var randomPlaybackFallbackMovie: HiddenJavDBMovie?
 
     private let columns = [
         GridItem(.flexible(), spacing: ESUI.Space.sm),
@@ -288,10 +289,7 @@ struct HiddenJavDBFavoriteMoviesView: View {
                     }
 
                     if let randomPlaybackErrorMessage {
-                        Text(randomPlaybackErrorMessage)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        randomPlaybackIssueView(message: randomPlaybackErrorMessage)
                     }
 
                     LazyVGrid(columns: columns, spacing: ESUI.Space.sm) {
@@ -345,11 +343,160 @@ struct HiddenJavDBFavoriteMoviesView: View {
                         markerPositions: context.markerPositions,
                         undo: { viewModel.undoFavoritePlaybackSave(context) }
                     )
+                },
+                onRetryStream: {
+                    let targetMovie = favoriteMovie(for: item)
+                    let code = targetMovie?.code ?? item.code
+                    guard let pageURL = HiddenJavDBWatchSite.missAV.url(for: code) else {
+                        throw NSError(
+                            domain: "HiddenJavDBFavoriteMoviesView",
+                            code: -1,
+                            userInfo: [NSLocalizedDescriptionKey: "无法生成播放地址"]
+                        )
+                    }
+                    let target = try await HiddenJavDBAPI.resolveWatchPlaybackTarget(for: .missAV, pageURL: pageURL)
+                    guard case let .stream(streamURL, refererURL, fallbackURLs) = target else {
+                        throw NSError(
+                            domain: "HiddenJavDBFavoriteMoviesView",
+                            code: -2,
+                            userInfo: [NSLocalizedDescriptionKey: "未解析到可用视频流"]
+                        )
+                    }
+                    return (streamURL, refererURL, fallbackURLs)
+                },
+                onOpenWebFallback: {
+                    let targetMovie = favoriteMovie(for: item)
+                    let code = targetMovie?.code ?? item.code
+                    let fallbackURL = HiddenJavDBWatchSite.missAV.url(for: code) ?? item.refererURL
+                    switchFromPlayerToWebPage(
+                        title: "\(item.sourceName) · \(code)",
+                        url: fallbackURL,
+                        movie: targetMovie
+                    )
                 }
             )
         }
+        .fullScreenCover(item: inAppWebPageItemBinding) { item in
+            HiddenSharedWebPageView(item: item) { streamURL, refererURL, fallbackURLs in
+                guard let movie = randomPlaybackFallbackMovie ?? viewModel.favoriteMovies.first else {
+                    return
+                }
+                switchFromWebPageToPlayer(
+                    movie: movie,
+                    sourceName: HiddenJavDBWatchSite.missAV.name,
+                    streamURL: streamURL,
+                    refererURL: refererURL,
+                    fallbackURLs: fallbackURLs
+                )
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .hiddenSpaceSettingsDidChange)) { _ in
             showDetails = HiddenSpaceSettingsStore.shared.load().showJavDBDetailsByDefault
+        }
+    }
+
+    @ViewBuilder
+    private func randomPlaybackIssueView(message: String) -> some View {
+        let issue = HiddenPlaybackIssuePresentation(message: message)
+        let targetMovie = randomPlaybackFallbackMovie ?? viewModel.favoriteMovies.first
+
+        VStack(alignment: .leading, spacing: ESUI.Space.sm) {
+            ESInfoBanner(
+                title: issue.title,
+                message: issue.message,
+                systemImage: issue.systemImage,
+                tone: issue.tone
+            )
+
+            if let targetMovie {
+                HStack(spacing: ESUI.Space.sm) {
+                    if let missURL = HiddenJavDBWatchSite.missAV.url(for: targetMovie.code) {
+                        Button("打开网页播放") {
+                            randomPlaybackFallbackMovie = targetMovie
+                            inAppWebPageItem = HiddenSharedWebPageItem(
+                                title: "MISSAV · \(targetMovie.code)",
+                                url: missURL,
+                                autoSwitchToNativePlayer: true
+                            )
+                        }
+                        .buttonStyle(.glassProminent)
+                    }
+
+                    if let javGuruURL = HiddenJavDBWatchSite.javGuru.url(for: targetMovie.code) {
+                        Button("Jav.Guru 播放") {
+                            Task {
+                                await openJavGuruFallback(for: targetMovie, pageURL: javGuruURL)
+                            }
+                        }
+                        .buttonStyle(.glass)
+                        .disabled(isResolvingRandomPlayback)
+                    }
+                }
+            }
+        }
+    }
+
+    private func openJavGuruFallback(for movie: HiddenJavDBMovie, pageURL: URL) async {
+        guard !isResolvingRandomPlayback else { return }
+        isResolvingRandomPlayback = true
+        defer { isResolvingRandomPlayback = false }
+
+        do {
+            let target = try await HiddenJavDBAPI.resolveWatchPlaybackTarget(for: .javGuru, pageURL: pageURL)
+            if case let .webPage(webURL) = target {
+                randomPlaybackFallbackMovie = movie
+                inAppWebPageItem = HiddenSharedWebPageItem(
+                    title: "Jav.Guru · \(movie.code)",
+                    url: webURL,
+                    autoSwitchToNativePlayer: false
+                )
+            }
+        } catch {
+            randomPlaybackErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func switchFromWebPageToPlayer(
+        movie: HiddenJavDBMovie,
+        sourceName: String,
+        streamURL: URL,
+        refererURL: URL,
+        fallbackURLs: [URL]
+    ) {
+        inAppWebPageItem = nil
+        randomPlaybackErrorMessage = nil
+        let markerPositions = viewModel.playbackMarkerPositions(for: movie)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            inAppPlayerItem = HiddenSharedPlayerItem(
+                resourceID: movie.id,
+                title: movie.displayTitle,
+                code: movie.code,
+                coverURL: movie.coverURL,
+                sourceName: sourceName,
+                streamURL: streamURL,
+                refererURL: refererURL,
+                startPositionSeconds: 0,
+                markerPositions: markerPositions,
+                fallbackStreamURLs: fallbackURLs
+            )
+        }
+    }
+
+    private func switchFromPlayerToWebPage(
+        title: String,
+        url: URL,
+        movie: HiddenJavDBMovie?
+    ) {
+        randomPlaybackFallbackMovie = movie
+        inAppPlayerItem = nil
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            inAppWebPageItem = HiddenSharedWebPageItem(
+                title: title,
+                url: url,
+                autoSwitchToNativePlayer: false
+            )
         }
     }
 
@@ -361,6 +508,7 @@ struct HiddenJavDBFavoriteMoviesView: View {
 
         isResolvingRandomPlayback = true
         randomPlaybackErrorMessage = nil
+        randomPlaybackFallbackMovie = favoriteMovies.first
 
         defer {
             isResolvingRandomPlayback = false
@@ -381,7 +529,8 @@ struct HiddenJavDBFavoriteMoviesView: View {
                         streamURL: resolvedPlayback.streamURL,
                         refererURL: resolvedPlayback.refererURL,
                         startPositionSeconds: 0,
-                        markerPositions: markerPositions
+                        markerPositions: markerPositions,
+                        fallbackStreamURLs: resolvedPlayback.fallbackURLs
                     )
                     return
                 }
@@ -390,6 +539,8 @@ struct HiddenJavDBFavoriteMoviesView: View {
             }
 
             if let savedPlayback = viewModel.favoritePlaybacks(for: movie).first {
+                let normalizedReferer = HiddenMissAVDomainConfiguration.playbackCandidateURLs(for: savedPlayback.refererURL).first
+                    ?? savedPlayback.refererURL
                 inAppPlayerItem = HiddenSharedPlayerItem(
                     resourceID: movie.id,
                     title: movie.displayTitle,
@@ -397,7 +548,7 @@ struct HiddenJavDBFavoriteMoviesView: View {
                     coverURL: movie.coverURL,
                     sourceName: savedPlayback.sourceName,
                     streamURL: savedPlayback.streamURL,
-                    refererURL: savedPlayback.refererURL,
+                    refererURL: normalizedReferer,
                     startPositionSeconds: 0,
                     markerPositions: markerPositions
                 )
@@ -408,7 +559,7 @@ struct HiddenJavDBFavoriteMoviesView: View {
         randomPlaybackErrorMessage = lastErrorMessage ?? "没有找到可直接播放的喜欢影片"
     }
 
-    private func resolvePreferredPlayback(for movie: HiddenJavDBMovie) async throws -> (sourceName: String, streamURL: URL, refererURL: URL)? {
+    private func resolvePreferredPlayback(for movie: HiddenJavDBMovie) async throws -> (sourceName: String, streamURL: URL, refererURL: URL, fallbackURLs: [URL])? {
         var lastError: Error?
 
         for site in HiddenJavDBWatchSite.defaultSites where site.launchMode == .nativeStream {
@@ -416,8 +567,8 @@ struct HiddenJavDBFavoriteMoviesView: View {
 
             do {
                 let target = try await HiddenJavDBAPI.resolveWatchPlaybackTarget(for: site, pageURL: pageURL)
-                if case let .stream(streamURL, refererURL) = target {
-                    return (site.name, streamURL, refererURL)
+                if case let .stream(streamURL, refererURL, fallbackURLs) = target {
+                    return (site.name, streamURL, refererURL, fallbackURLs)
                 }
             } catch {
                 lastError = error
@@ -451,6 +602,23 @@ struct HiddenJavDBFavoriteMoviesView: View {
         Binding(
             get: { inAppPlayerItem },
             set: { inAppPlayerItem = $0 }
+        )
+    }
+
+    private var inAppWebPageItem: HiddenSharedWebPageItem? {
+        get {
+            guard case let .javDBFavoritesWebPage(item) = presentationState.modal else { return nil }
+            return item
+        }
+        nonmutating set {
+            presentationState.modal = newValue.map(HiddenSpacePresentedModal.javDBFavoritesWebPage)
+        }
+    }
+
+    private var inAppWebPageItemBinding: Binding<HiddenSharedWebPageItem?> {
+        Binding(
+            get: { inAppWebPageItem },
+            set: { inAppWebPageItem = $0 }
         )
     }
 }
@@ -571,11 +739,43 @@ struct HiddenJavDBMovieDetailView: View {
                         markerPositions: context.markerPositions,
                         undo: { viewModel.undoFavoritePlaybackSave(context) }
                     )
+                },
+                onRetryStream: {
+                    guard let pageURL = HiddenJavDBWatchSite.missAV.url(for: movie.code) else {
+                        throw NSError(
+                            domain: "HiddenJavDBMovieDetailView",
+                            code: -1,
+                            userInfo: [NSLocalizedDescriptionKey: "无法生成播放地址"]
+                        )
+                    }
+                    let target = try await HiddenJavDBAPI.resolveWatchPlaybackTarget(for: .missAV, pageURL: pageURL)
+                    guard case let .stream(streamURL, refererURL, fallbackURLs) = target else {
+                        throw NSError(
+                            domain: "HiddenJavDBMovieDetailView",
+                            code: -2,
+                            userInfo: [NSLocalizedDescriptionKey: "未解析到可用视频流"]
+                        )
+                    }
+                    return (streamURL, refererURL, fallbackURLs)
+                },
+                onOpenWebFallback: {
+                    let fallbackURL = HiddenJavDBWatchSite.missAV.url(for: movie.code) ?? item.refererURL
+                    switchFromPlayerToWebPage(
+                        title: "\(item.sourceName) · \(movie.code)",
+                        url: fallbackURL
+                    )
                 }
             )
         }
         .fullScreenCover(item: inAppWebPageItemBinding) { item in
-            HiddenSharedWebPageView(item: item)
+            HiddenSharedWebPageView(item: item) { streamURL, refererURL, fallbackURLs in
+                switchFromWebPageToPlayer(
+                    sourceName: HiddenJavDBWatchSite.missAV.name,
+                    streamURL: streamURL,
+                    refererURL: refererURL,
+                    fallbackURLs: fallbackURLs
+                )
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .hiddenSpaceSettingsDidChange)) { _ in
             let settings = HiddenSpaceSettingsStore.shared.load()
@@ -588,56 +788,85 @@ struct HiddenJavDBMovieDetailView: View {
         VStack(alignment: .leading, spacing: ESUI.Space.sm) {
             ESSectionHeader(title: "播放", trailing: missAVDomainDisplay)
 
-            if let url = HiddenJavDBWatchSite.missAV.url(for: movie.code) {
-                Button {
-                    Task {
-                        await openWatchSite(site: .missAV, pageURL: url)
-                    }
-                } label: {
-                    HStack(spacing: ESUI.Space.sm) {
-                        Group {
-                            if isResolvingWatchPlayback && resolvingWatchSiteName == HiddenJavDBWatchSite.missAV.name {
-                                ProgressView()
-                                    .controlSize(.small)
-                            } else {
-                                Image(systemName: "play.fill")
-                                    .font(.system(size: 15, weight: .semibold))
-                            }
-                        }
-                        .frame(width: 18, height: 18)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(isResolvingWatchPlayback && resolvingWatchSiteName == HiddenJavDBWatchSite.missAV.name ? "载入中..." : "播放")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
-                            Text(missAVDomainDisplay)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        Spacer(minLength: 0)
-
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, ESUI.Space.md)
-                    .padding(.vertical, ESUI.Space.sm)
-                    .background(
-                        RoundedRectangle(cornerRadius: ESUI.compactCornerRadius, style: .continuous)
-                            .fill(ESUI.fill)
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(isResolvingWatchPlayback)
+            if let missURL = HiddenJavDBWatchSite.missAV.url(for: movie.code) {
+                watchSiteButton(
+                    site: .missAV,
+                    pageURL: missURL,
+                    title: "播放",
+                    subtitle: missAVDomainDisplay,
+                    systemImage: "play.fill"
+                )
 
                 if let watchPlaybackErrorMessage {
-                    watchPlaybackIssueView(message: watchPlaybackErrorMessage, pageURL: url)
+                    watchPlaybackIssueView(message: watchPlaybackErrorMessage, pageURL: missURL)
                 }
+            }
+
+            if let javGuruURL = HiddenJavDBWatchSite.javGuru.url(for: movie.code) {
+                watchSiteButton(
+                    site: .javGuru,
+                    pageURL: javGuruURL,
+                    title: "Jav.Guru",
+                    subtitle: "内置网页播放（备用源）",
+                    systemImage: "safari"
+                )
             }
         }
         .esCard(cornerRadius: ESUI.compactCornerRadius)
+    }
+
+    @ViewBuilder
+    private func watchSiteButton(
+        site: HiddenJavDBWatchSite,
+        pageURL: URL,
+        title: String,
+        subtitle: String,
+        systemImage: String
+    ) -> some View {
+        let isResolvingThisSite = isResolvingWatchPlayback && resolvingWatchSiteName == site.name
+
+        Button {
+            Task {
+                await openWatchSite(site: site, pageURL: pageURL)
+            }
+        } label: {
+            HStack(spacing: ESUI.Space.sm) {
+                Group {
+                    if isResolvingThisSite {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Image(systemName: systemImage)
+                            .font(.system(size: 15, weight: .semibold))
+                    }
+                }
+                .frame(width: 18, height: 18)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isResolvingThisSite ? "载入中..." : title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, ESUI.Space.md)
+            .padding(.vertical, ESUI.Space.sm)
+            .background(
+                RoundedRectangle(cornerRadius: ESUI.compactCornerRadius, style: .continuous)
+                    .fill(ESUI.fill)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(isResolvingWatchPlayback)
     }
 
     private func watchPlaybackIssueView(message: String, pageURL: URL) -> some View {
@@ -652,30 +881,65 @@ struct HiddenJavDBMovieDetailView: View {
             )
 
             HStack(spacing: ESUI.Space.sm) {
-                Button(issue.primaryActionTitle) {
-                    Task {
-                        await openWatchSite(site: .missAV, pageURL: pageURL)
-                    }
-                }
-                .buttonStyle(.glassProminent)
-                .disabled(isResolvingWatchPlayback)
-
-                switch issue.kind {
-                case .javDBAgeConfirmation:
-                    Button(issue.secondaryActionTitle ?? "打开确认页") {
+                if issue.kind == .missAVVerificationRequired {
+                    Button(issue.primaryActionTitle) {
                         inAppWebPageItem = HiddenSharedWebPageItem(
-                            title: "javdb · \(movie.code)",
-                            url: pageURL
+                            title: "MISSAV · \(movie.code)",
+                            url: pageURL,
+                            autoSwitchToNativePlayer: true
                         )
                     }
-                    .buttonStyle(.glass)
-                case .missAVUnavailable:
-                    NavigationLink(value: HiddenSpaceRoute.javDBSettings) {
-                        Text(issue.secondaryActionTitle ?? "修改域名")
+                    .buttonStyle(.glassProminent)
+
+                    Button(issue.secondaryActionTitle ?? "重试") {
+                        Task {
+                            await openWatchSite(site: .missAV, pageURL: pageURL)
+                        }
                     }
                     .buttonStyle(.glass)
-                default:
-                    EmptyView()
+                    .disabled(isResolvingWatchPlayback)
+                } else {
+                    Button(issue.primaryActionTitle) {
+                        Task {
+                            await openWatchSite(site: .missAV, pageURL: pageURL)
+                        }
+                    }
+                    .buttonStyle(.glassProminent)
+                    .disabled(isResolvingWatchPlayback)
+
+                    switch issue.kind {
+                    case .javDBAgeConfirmation:
+                        Button(issue.secondaryActionTitle ?? "打开确认页") {
+                            inAppWebPageItem = HiddenSharedWebPageItem(
+                                title: "javdb · \(movie.code)",
+                                url: pageURL
+                            )
+                        }
+                        .buttonStyle(.glass)
+                    case .missAVUnavailable:
+                        Button("打开网页") {
+                            inAppWebPageItem = HiddenSharedWebPageItem(
+                                title: "MISSAV · \(movie.code)",
+                                url: pageURL,
+                                autoSwitchToNativePlayer: true
+                            )
+                        }
+                        .buttonStyle(.glass)
+
+                        NavigationLink(value: HiddenSpaceRoute.javDBSettings) {
+                            Text(issue.secondaryActionTitle ?? "修改域名")
+                        }
+                        .buttonStyle(.glass)
+                    default:
+                        Button("打开网页") {
+                            inAppWebPageItem = HiddenSharedWebPageItem(
+                                title: "MISSAV · \(movie.code)",
+                                url: pageURL,
+                                autoSwitchToNativePlayer: true
+                            )
+                        }
+                        .buttonStyle(.glass)
+                    }
                 }
             }
         }
@@ -849,12 +1113,13 @@ struct HiddenJavDBMovieDetailView: View {
         do {
             let target = try await HiddenJavDBAPI.resolveWatchPlaybackTarget(for: site, pageURL: pageURL)
             switch target {
-            case let .stream(streamURL, refererURL):
+            case let .stream(streamURL, refererURL, fallbackURLs):
                 inAppPlayerItem = makePlayerItem(
                     sourceName: site.name,
                     streamURL: streamURL,
                     refererURL: refererURL,
-                    startPositionSeconds: 0
+                    startPositionSeconds: 0,
+                    fallbackStreamURLs: fallbackURLs
                 )
             case let .webPage(webURL):
                 inAppWebPageItem = HiddenSharedWebPageItem(
@@ -864,24 +1129,89 @@ struct HiddenJavDBMovieDetailView: View {
             }
         } catch {
             watchPlaybackErrorMessage = error.localizedDescription
+            if site.name == HiddenJavDBWatchSite.missAV.name,
+               HiddenPlaybackIssuePresentation(error: error).kind == .missAVVerificationRequired {
+                inAppWebPageItem = HiddenSharedWebPageItem(
+                    title: "\(site.name) · \(movie.code)",
+                    url: pageURL,
+                    autoSwitchToNativePlayer: true
+                )
+            }
         }
     }
 
     private func openFavoritePlayback(_ playback: HiddenJavDBFavoritePlayback) {
         watchPlaybackErrorMessage = nil
-        inAppPlayerItem = makePlayerItem(
-            sourceName: playback.sourceName,
-            streamURL: playback.streamURL,
-            refererURL: playback.refererURL,
-            startPositionSeconds: playback.positionSeconds
-        )
+        Task { @MainActor in
+            if !isResolvingWatchPlayback {
+                isResolvingWatchPlayback = true
+                resolvingWatchSiteName = playback.sourceName
+                defer {
+                    isResolvingWatchPlayback = false
+                    resolvingWatchSiteName = nil
+                }
+
+                if let resolved = try? await HiddenJavDBAPI.resolvePlayableStream(for: playback) {
+                    inAppPlayerItem = makePlayerItem(
+                        sourceName: playback.sourceName,
+                        streamURL: resolved.streamURL,
+                        refererURL: resolved.refererURL,
+                        startPositionSeconds: playback.positionSeconds,
+                        fallbackStreamURLs: resolved.fallbackURLs
+                    )
+                    return
+                }
+            }
+
+            let normalizedReferer = HiddenMissAVDomainConfiguration.playbackCandidateURLs(for: playback.refererURL).first
+                ?? playback.refererURL
+            inAppPlayerItem = makePlayerItem(
+                sourceName: playback.sourceName,
+                streamURL: playback.streamURL,
+                refererURL: normalizedReferer,
+                startPositionSeconds: playback.positionSeconds
+            )
+        }
+    }
+
+    private func switchFromWebPageToPlayer(
+        sourceName: String,
+        streamURL: URL,
+        refererURL: URL,
+        fallbackURLs: [URL]
+    ) {
+        inAppWebPageItem = nil
+        watchPlaybackErrorMessage = nil
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            inAppPlayerItem = makePlayerItem(
+                sourceName: sourceName,
+                streamURL: streamURL,
+                refererURL: refererURL,
+                startPositionSeconds: 0,
+                fallbackStreamURLs: fallbackURLs
+            )
+        }
+    }
+
+    private func switchFromPlayerToWebPage(title: String, url: URL) {
+        inAppPlayerItem = nil
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            inAppWebPageItem = HiddenSharedWebPageItem(
+                title: title,
+                url: url,
+                autoSwitchToNativePlayer: false
+            )
+        }
     }
 
     private func makePlayerItem(
         sourceName: String,
         streamURL: URL,
         refererURL: URL,
-        startPositionSeconds: Double
+        startPositionSeconds: Double,
+        fallbackStreamURLs: [URL] = []
     ) -> HiddenSharedPlayerItem {
         HiddenSharedPlayerItem(
             resourceID: movie.id,
@@ -892,7 +1222,8 @@ struct HiddenJavDBMovieDetailView: View {
             streamURL: streamURL,
             refererURL: refererURL,
             startPositionSeconds: startPositionSeconds,
-            markerPositions: viewModel.playbackMarkerPositions(for: movie)
+            markerPositions: viewModel.playbackMarkerPositions(for: movie),
+            fallbackStreamURLs: fallbackStreamURLs
         )
     }
 

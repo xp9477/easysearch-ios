@@ -16,6 +16,7 @@ enum HiddenSpacePresentedModal: Hashable {
     case fourKHDFavoritesPreview(PreviewImage)
     case albumDetailPreview(albumID: String, preview: PreviewImage)
     case javDBFavoritesPlayer(HiddenSharedPlayerItem)
+    case javDBFavoritesWebPage(HiddenSharedWebPageItem)
     case javDBMoviePreview(movieID: String, preview: HiddenJavDBPreviewImage)
     case javDBMoviePlayer(movieID: String, item: HiddenSharedPlayerItem)
     case javDBMovieWebPage(movieID: String, item: HiddenSharedWebPageItem)

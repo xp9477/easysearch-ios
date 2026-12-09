@@ -64,7 +64,7 @@ struct HiddenJavDBSeekThumbnailConfiguration: Sendable {
 }
 
 enum HiddenJavDBWatchPlaybackTarget {
-    case stream(URL, URL)
+    case stream(URL, URL, [URL])
     case webPage(URL)
 }
 
@@ -231,21 +231,23 @@ enum HiddenJavDBAPI {
         return nil
     }
 
-    static func resolvePlayableStream(for playback: HiddenJavDBFavoritePlayback) async throws -> (streamURL: URL, refererURL: URL) {
+    static func resolvePlayableStream(for playback: HiddenJavDBFavoritePlayback) async throws -> (streamURL: URL, refererURL: URL, fallbackURLs: [URL]) {
         for site in preferredPlayableSites(for: playback) {
             guard let pageURL = site.url(for: playback.movie.code) else { continue }
 
             do {
                 let target = try await resolveWatchPlaybackTarget(for: site, pageURL: pageURL)
-                if case let .stream(streamURL, refererURL) = target {
-                    return (streamURL, refererURL)
+                if case let .stream(streamURL, refererURL, fallbackURLs) = target {
+                    return (streamURL, refererURL, fallbackURLs)
                 }
             } catch {
                 continue
             }
         }
 
-        return (playback.streamURL, playback.refererURL)
+        let normalizedRefererURL = HiddenMissAVDomainConfiguration.playbackCandidateURLs(for: playback.refererURL).first
+            ?? playback.refererURL
+        return (playback.streamURL, normalizedRefererURL, [])
     }
 
     static func fetchBinaryData(from url: URL, refererURL: URL? = nil) async throws -> Data {
@@ -319,8 +321,8 @@ enum HiddenJavDBAPI {
             case "MISSAV":
                 let target = try await HiddenMissAVPlaybackResolver.resolvePlaybackTarget(pageURL: pageURL)
                 switch target {
-                case let .stream(streamURL, refererURL):
-                    return .stream(streamURL, refererURL)
+                case let .stream(streamURL, refererURL, fallbackURLs):
+                    return .stream(streamURL, refererURL, fallbackURLs)
                 }
             default:
                 throw NSError(
@@ -368,14 +370,15 @@ enum HiddenJavDBAPI {
 
     private static func fetchJavGuruPreferredWebURL(searchPageURL: URL) async throws -> URL {
         let searchHTML = try await fetchHTML(from: searchPageURL)
-        let articleURL = extractJavGuruArticleURL(from: searchHTML) ?? searchPageURL
-
-        let articleHTML = try await fetchHTML(from: articleURL)
-        if let playerURL = extractJavGuruEmbeddedURL(from: articleHTML) {
-            return playerURL
+        let preferredCode = URLComponents(url: searchPageURL, resolvingAgainstBaseURL: false)?
+            .queryItems?
+            .first(where: { $0.name == "s" })?
+            .value
+        if let articleURL = extractJavGuruArticleURL(from: searchHTML, preferredCode: preferredCode) {
+            return articleURL
         }
 
-        return articleURL
+        return searchPageURL
     }
 
     private static func listURL(page: Int) -> URL {
@@ -1205,14 +1208,27 @@ enum HiddenJavDBAPI {
         return prioritized.first
     }
 
-    private static func extractJavGuruArticleURL(from html: String) -> URL? {
+    static func extractJavGuruArticleURL(from html: String, preferredCode: String? = nil) -> URL? {
         let candidates = regexCaptureAll(
             pattern: #"href=["'](https://jav\.guru/\d+/[^"'?#]+/?)["']"#,
             in: html,
             dotMatchesLine: true
-        )
+        ).compactMap { normalizedURL(from: $0) }
 
-        return candidates.compactMap(normalizedURL(from:)).first
+        if let preferredCode = preferredCode?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased(),
+           !preferredCode.isEmpty {
+            let compactCode = preferredCode.replacingOccurrences(of: "-", with: "")
+            if let matched = candidates.first(where: { url in
+                let slug = url.path.lowercased()
+                return slug.contains(preferredCode) || slug.replacingOccurrences(of: "-", with: "").contains(compactCode)
+            }) {
+                return matched
+            }
+        }
+
+        return candidates.first
     }
 
     private static func extractJavGuruEmbeddedURL(from html: String) -> URL? {
@@ -1256,7 +1272,9 @@ enum HiddenJavDBAPI {
             let payload = payloadRaw
                 .replacingOccurrences(of: #"\'"#, with: "'")
                 .replacingOccurrences(of: #"\\\\"#, with: #"\"#)
-            let dictionary = String(html[dictRange]).split(separator: "|").map(String.init)
+            let dictionary = String(html[dictRange])
+                .split(separator: "|", omittingEmptySubsequences: false)
+                .map(String.init)
             decoded.append(unpackPAckerPayload(payload, base: base, count: count, dictionary: dictionary))
         }
 
@@ -1276,10 +1294,11 @@ enum HiddenJavDBAPI {
                 }
                 let token = toBaseString(index, base: base)
                 let escapedToken = NSRegularExpression.escapedPattern(for: token)
+                let escapedReplacement = NSRegularExpression.escapedTemplate(for: replacement)
                 result = result.replacingOccurrences(
                     of: "\\b\(escapedToken)\\b",
-                    with: replacement,
-                    options: [.regularExpression, .caseInsensitive]
+                    with: escapedReplacement,
+                    options: [.regularExpression]
                 )
             }
         }
@@ -1566,7 +1585,7 @@ enum HiddenJavDBAPI {
         return components.url ?? url
     }
 
-    fileprivate static func isCloudflareChallengeHTML(_ html: String) -> Bool {
+    static func isCloudflareChallengeHTML(_ html: String) -> Bool {
         let lowered = html.lowercased()
         if lowered.contains("<title>just a moment") {
             return true
