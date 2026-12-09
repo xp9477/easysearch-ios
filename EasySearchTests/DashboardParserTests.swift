@@ -332,4 +332,27 @@ final class DashboardParserTests: XCTestCase {
 
         XCTAssertEqual(url?.path, "/cn/ssis-001")
     }
+
+    func testJavDBInferredTotalPagesIgnoresTruncatedFirstSixPages() {
+        let html = #"""
+        <nav class="pagination">
+          <a class="pagination-link" href="/?page=2&amp;vft=1&amp;vst=1">2</a>
+          <a class="pagination-link" href="/?page=6&amp;vft=1&amp;vst=1">6</a>
+          <span class="pagination-ellipsis">&hellip;</span>
+        </nav>
+        """#
+
+        XCTAssertEqual(HiddenJavDBAPI.inferredTotalPages(from: html), 80)
+    }
+
+    func testJavDBRandomListingPageSelectionPreservesFilterParams() throws {
+        let baseURL = try XCTUnwrap(URL(string: "https://javdb.com/?vft=3"))
+        let pagedURL = HiddenJavDBAPI.listURL(for: baseURL, page: 42)
+        let components = try XCTUnwrap(URLComponents(url: pagedURL, resolvingAgainstBaseURL: false))
+        let queryItems = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+
+        XCTAssertEqual(queryItems["vft"], "3")
+        XCTAssertEqual(queryItems["page"], "42")
+        XCTAssertGreaterThan(HiddenJavDBAPI.randomListingPools.count, 5)
+    }
 }

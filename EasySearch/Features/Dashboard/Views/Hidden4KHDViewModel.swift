@@ -26,6 +26,9 @@ final class HiddenSpaceViewModel: ObservableObject {
 
     private var cachedTotalPages: Int?
     private var favoriteAlbumImageCache: [String: [URL]] = [:]
+    private var recentlyShownRandomAlbumIDs: [String] = []
+    private let recentRandomAlbumIDsKey = "hiddenSpace.4khd.recentRandomAlbumIDs.v1"
+    private static let recentRandomAlbumHistoryLimit = 200
 
     var totalFavoritesCount: Int { favoriteAlbums.count + favoriteImageURLs.count }
 
@@ -34,6 +37,7 @@ final class HiddenSpaceViewModel: ObservableObject {
     init() {
         loadFavoriteAlbums()
         loadFavoriteImages()
+        recentlyShownRandomAlbumIDs = UserDefaults.standard.stringArray(forKey: recentRandomAlbumIDsKey) ?? []
     }
 
     /// Relies on app-wide `CloudSyncViewModel` as the single full-sync owner.
@@ -195,8 +199,12 @@ final class HiddenSpaceViewModel: ObservableObject {
             cachedTotalPages = result.totalPages
 
             let album = result.album
+            if recentlyShownRandomAlbumIDs.contains(album.id), attempts < maxAttempts - count {
+                continue
+            }
             if seen.insert(album.id).inserted {
                 albums.append(album)
+                recordShownRandomAlbumID(album.id)
             }
         }
 
@@ -205,6 +213,15 @@ final class HiddenSpaceViewModel: ObservableObject {
         }
 
         return albums
+    }
+
+    private func recordShownRandomAlbumID(_ albumID: String) {
+        recentlyShownRandomAlbumIDs.removeAll { $0 == albumID }
+        recentlyShownRandomAlbumIDs.append(albumID)
+        if recentlyShownRandomAlbumIDs.count > Self.recentRandomAlbumHistoryLimit {
+            recentlyShownRandomAlbumIDs.removeFirst(recentlyShownRandomAlbumIDs.count - Self.recentRandomAlbumHistoryLimit)
+        }
+        UserDefaults.standard.set(recentlyShownRandomAlbumIDs, forKey: recentRandomAlbumIDsKey)
     }
 
     private func loadFavoriteAlbums() {

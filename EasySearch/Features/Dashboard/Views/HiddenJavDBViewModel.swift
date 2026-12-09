@@ -17,6 +17,10 @@ final class HiddenJavDBViewModel: ObservableObject {
     @Published var detailLoadingIDs: Set<String> = []
     private var cachedTotalPages: Int?
     private var randomLoadSessionID = UUID()
+    private var visitedRandomPageKeys: Set<String> = []
+    private var recentlyShownRandomMovieIDs: [String] = []
+    private let recentRandomMovieIDsKey = "hiddenSpace.javdb.recentRandomMovieIDs.v1"
+    private static let recentRandomMovieHistoryLimit = 300
 
     /// Mirrored from the app-wide cloud owner for UI bindings in this feature.
     var isCloudConfigured: Bool { CloudSyncViewModel.shared.isCloudConfigured }
@@ -31,6 +35,7 @@ final class HiddenJavDBViewModel: ObservableObject {
     init() {
         loadFavoriteMovies()
         loadFavoritePlaybacks()
+        recentlyShownRandomMovieIDs = UserDefaults.standard.stringArray(forKey: recentRandomMovieIDsKey) ?? []
     }
 
     /// Single owner: app-wide CloudSyncViewModel. Then reload local favorites into this VM.
@@ -273,6 +278,10 @@ final class HiddenJavDBViewModel: ObservableObject {
         var attempts = 0
         let maxAttempts = max(18, count * 12)
 
+        if visitedRandomPageKeys.count > 480 {
+            visitedRandomPageKeys.removeAll()
+        }
+
         while randomMovies.count < count && attempts < maxAttempts {
             try Task.checkCancellation()
             guard randomLoadSessionID == sessionID else {
@@ -280,12 +289,21 @@ final class HiddenJavDBViewModel: ObservableObject {
             }
 
             attempts += 1
-            let result = try await HiddenJavDBAPI.fetchRandomMovie(knownTotalPages: cachedTotalPages)
+            let excludedIDs = seen.union(recentlyShownRandomMovieIDs)
+            let result = try await HiddenJavDBAPI.fetchRandomMovie(
+                knownTotalPages: cachedTotalPages,
+                excludingMovieIDs: excludedIDs,
+                visitedPageKeys: visitedRandomPageKeys
+            )
             cachedTotalPages = result.totalPages
+            if let pageKey = result.pageKey {
+                visitedRandomPageKeys.insert(pageKey)
+            }
 
             let movie = result.movie
             if seen.insert(movie.id).inserted {
                 randomMovies.append(movie)
+                recordShownRandomMovieID(movie.id)
             }
         }
 
@@ -296,6 +314,15 @@ final class HiddenJavDBViewModel: ObservableObject {
                 userInfo: [NSLocalizedDescriptionKey: "没有拿到可用影片，请重试"]
             )
         }
+    }
+
+    private func recordShownRandomMovieID(_ movieID: String) {
+        recentlyShownRandomMovieIDs.removeAll { $0 == movieID }
+        recentlyShownRandomMovieIDs.append(movieID)
+        if recentlyShownRandomMovieIDs.count > Self.recentRandomMovieHistoryLimit {
+            recentlyShownRandomMovieIDs.removeFirst(recentlyShownRandomMovieIDs.count - Self.recentRandomMovieHistoryLimit)
+        }
+        UserDefaults.standard.set(recentlyShownRandomMovieIDs, forKey: recentRandomMovieIDsKey)
     }
 
     private func loadFavoriteMovies() {

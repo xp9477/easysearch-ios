@@ -238,6 +238,7 @@ struct HiddenJavDBFavoriteMoviesView: View {
     @State private var isResolvingRandomPlayback = false
     @State private var randomPlaybackErrorMessage: String?
     @State private var randomPlaybackFallbackMovie: HiddenJavDBMovie?
+    @State private var lastPlayedFavoriteMovieID: String?
 
     private let columns = [
         GridItem(.flexible(), spacing: ESUI.Space.sm),
@@ -503,8 +504,15 @@ struct HiddenJavDBFavoriteMoviesView: View {
     private func playRandomFavoriteMovie() async {
         guard !isResolvingRandomPlayback else { return }
 
-        let favoriteMovies = viewModel.favoriteMovies.shuffled()
+        var favoriteMovies = viewModel.favoriteMovies.shuffled()
         guard !favoriteMovies.isEmpty else { return }
+
+        if favoriteMovies.count > 1,
+           let lastPlayedFavoriteMovieID,
+           let previousIndex = favoriteMovies.firstIndex(where: { $0.id == lastPlayedFavoriteMovieID }) {
+            let previousMovie = favoriteMovies.remove(at: previousIndex)
+            favoriteMovies.append(previousMovie)
+        }
 
         isResolvingRandomPlayback = true
         randomPlaybackErrorMessage = nil
@@ -520,6 +528,7 @@ struct HiddenJavDBFavoriteMoviesView: View {
 
             do {
                 if let resolvedPlayback = try await resolvePreferredPlayback(for: movie) {
+                    lastPlayedFavoriteMovieID = movie.id
                     inAppPlayerItem = HiddenSharedPlayerItem(
                         resourceID: movie.id,
                         title: movie.displayTitle,
@@ -539,6 +548,7 @@ struct HiddenJavDBFavoriteMoviesView: View {
             }
 
             if let savedPlayback = viewModel.favoritePlaybacks(for: movie).first {
+                lastPlayedFavoriteMovieID = movie.id
                 let normalizedReferer = HiddenMissAVDomainConfiguration.playbackCandidateURLs(for: savedPlayback.refererURL).first
                     ?? savedPlayback.refererURL
                 inAppPlayerItem = HiddenSharedPlayerItem(

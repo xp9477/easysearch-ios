@@ -68,8 +68,27 @@ enum HiddenJavDBWatchPlaybackTarget {
     case webPage(URL)
 }
 
+struct HiddenJavDBRandomPagePool: Hashable {
+    let baseURL: URL
+    let maxPage: Int
+}
+
 enum HiddenJavDBAPI {
     private static let listingURL = URL(string: "https://javdb.com/?vft=1&vst=1")!
+    private static let defaultMaxListingPages = 80
+    static let randomListingPools: [HiddenJavDBRandomPagePool] = [
+        HiddenJavDBRandomPagePool(baseURL: URL(string: "https://javdb.com/?vft=1&vst=1")!, maxPage: 80),
+        HiddenJavDBRandomPagePool(baseURL: URL(string: "https://javdb.com/?vft=1&vst=2")!, maxPage: 80),
+        HiddenJavDBRandomPagePool(baseURL: URL(string: "https://javdb.com/?vft=2")!, maxPage: 80),
+        HiddenJavDBRandomPagePool(baseURL: URL(string: "https://javdb.com/?vft=3")!, maxPage: 80),
+        HiddenJavDBRandomPagePool(baseURL: URL(string: "https://javdb.com/?vft=4&vst=3")!, maxPage: 80),
+        HiddenJavDBRandomPagePool(baseURL: URL(string: "https://javdb.com/?vft=5&vst=3")!, maxPage: 80),
+        HiddenJavDBRandomPagePool(baseURL: URL(string: "https://javdb.com/?vft=0")!, maxPage: 80),
+        HiddenJavDBRandomPagePool(baseURL: URL(string: "https://javdb.com/censored?vft=1&vst=1")!, maxPage: 80),
+        HiddenJavDBRandomPagePool(baseURL: URL(string: "https://javdb.com/rankings/movies?p=daily&t=censored")!, maxPage: 1),
+        HiddenJavDBRandomPagePool(baseURL: URL(string: "https://javdb.com/rankings/movies?p=weekly&t=censored")!, maxPage: 1),
+        HiddenJavDBRandomPagePool(baseURL: URL(string: "https://javdb.com/rankings/movies?p=monthly&t=censored")!, maxPage: 1)
+    ]
     static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile"
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.default
@@ -80,19 +99,50 @@ enum HiddenJavDBAPI {
         return URLSession(configuration: configuration)
     }()
 
-    static func fetchRandomMovie(knownTotalPages: Int?) async throws -> (movie: HiddenJavDBMovie, totalPages: Int) {
-        let totalPages = try await resolveTotalPages(knownTotalPages: knownTotalPages)
+    static func fetchRandomMovie(
+        knownTotalPages: Int?,
+        excludingMovieIDs: Set<String> = [],
+        visitedPageKeys: Set<String> = []
+    ) async throws -> (movie: HiddenJavDBMovie, totalPages: Int, pageKey: String?) {
+        var totalPages = max(knownTotalPages ?? 0, defaultMaxListingPages)
+        var localVisited = visitedPageKeys
+        var fallbackMovie: (movie: HiddenJavDBMovie, pageKey: String)?
+        var lastError: Error?
 
         var attempts = 0
-        while attempts < 8 {
+        while attempts < 10 {
             attempts += 1
-            let randomPage = Int.random(in: 1...max(totalPages, 1))
-            let pageURL = listURL(page: randomPage)
-            let html = try await fetchHTML(from: pageURL)
-            let movies = parseMovies(from: html, baseURL: pageURL)
-            if let movie = movies.randomElement() {
-                return (movie, totalPages)
+            let selection = pickRandomListingPage(excludingPageKeys: localVisited)
+            localVisited.insert(selection.pageKey)
+
+            do {
+                let html = try await fetchHTML(from: selection.url)
+                if selection.pool.baseURL == listingURL, selection.page == 1 {
+                    totalPages = inferredTotalPages(from: html, fallback: defaultMaxListingPages)
+                }
+
+                let movies = parseMovies(from: html, baseURL: selection.url)
+                guard !movies.isEmpty else { continue }
+
+                let unseen = movies.filter { !excludingMovieIDs.contains($0.id) }
+                if let chosen = unseen.randomElement() {
+                    return (chosen, totalPages, selection.pageKey)
+                }
+
+                if fallbackMovie == nil, let anyMovie = movies.randomElement() {
+                    fallbackMovie = (anyMovie, selection.pageKey)
+                }
+            } catch {
+                lastError = error
             }
+        }
+
+        if let fallbackMovie {
+            return (fallbackMovie.movie, totalPages, fallbackMovie.pageKey)
+        }
+
+        if let lastError {
+            throw lastError
         }
 
         throw NSError(
@@ -100,6 +150,15 @@ enum HiddenJavDBAPI {
             code: -1,
             userInfo: [NSLocalizedDescriptionKey: "没有解析到可用影片，请重试"]
         )
+    }
+
+    static func fetchRandomMovie(knownTotalPages: Int?) async throws -> (movie: HiddenJavDBMovie, totalPages: Int) {
+        let result = try await fetchRandomMovie(
+            knownTotalPages: knownTotalPages,
+            excludingMovieIDs: [],
+            visitedPageKeys: []
+        )
+        return (result.movie, result.totalPages)
     }
 
     static func fetchMovieImages(movieURL: URL) async throws -> [URL] {
@@ -347,25 +406,63 @@ enum HiddenJavDBAPI {
         }
     }
 
+    static func inferredTotalPages(from html: String, fallback: Int = defaultMaxListingPages) -> Int {
+        let queryPages = regexCaptureAll(pattern: #"(?:\?|&)page=(\d+)"#, in: html, dotMatchesLine: false)
+            .compactMap { Int($0) }
+        let normalPages = regexCaptureAll(pattern: #"/page/(\d+)"#, in: html, dotMatchesLine: false)
+            .compactMap { Int($0) }
+        let maxParsed = max(queryPages.max() ?? 0, normalPages.max() ?? 0)
+        let hasTruncatedPagination = html.contains("pagination-ellipsis") || html.contains("&hellip;")
+
+        if hasTruncatedPagination {
+            return max(maxParsed, fallback)
+        }
+        if maxParsed > 10 {
+            return maxParsed
+        }
+        return max(maxParsed, fallback)
+    }
+
+    static func pickRandomListingPage(excludingPageKeys: Set<String>) -> (pool: HiddenJavDBRandomPagePool, page: Int, url: URL, pageKey: String) {
+        let totalWeight = randomListingPools.reduce(0) { $0 + max($1.maxPage, 1) }
+
+        for _ in 0..<24 {
+            let pool = weightedRandomPool(totalWeight: totalWeight)
+            let page = Int.random(in: 1...max(pool.maxPage, 1))
+            let key = "\(pool.baseURL.absoluteString)#page=\(page)"
+            if !excludingPageKeys.contains(key) {
+                return (pool, page, listURL(for: pool.baseURL, page: page), key)
+            }
+        }
+
+        let fallbackPool = weightedRandomPool(totalWeight: totalWeight)
+        let fallbackPage = Int.random(in: 1...max(fallbackPool.maxPage, 1))
+        let fallbackKey = "\(fallbackPool.baseURL.absoluteString)#page=\(fallbackPage)"
+        return (fallbackPool, fallbackPage, listURL(for: fallbackPool.baseURL, page: fallbackPage), fallbackKey)
+    }
+
+    private static func weightedRandomPool(totalWeight: Int) -> HiddenJavDBRandomPagePool {
+        guard totalWeight > 0, let first = randomListingPools.first else {
+            return HiddenJavDBRandomPagePool(baseURL: listingURL, maxPage: defaultMaxListingPages)
+        }
+        var target = Int.random(in: 0..<totalWeight)
+        for pool in randomListingPools {
+            let weight = max(pool.maxPage, 1)
+            if target < weight {
+                return pool
+            }
+            target -= weight
+        }
+        return first
+    }
+
     private static func resolveTotalPages(knownTotalPages: Int?) async throws -> Int {
         if let knownTotalPages, knownTotalPages > 0 {
             return knownTotalPages
         }
 
         let html = try await fetchHTML(from: listingURL)
-        let queryPages = regexCaptureAll(pattern: #"(?:\?|&)page=(\d+)"#, in: html, dotMatchesLine: false)
-            .compactMap { Int($0) }
-        if let maxQueryPage = queryPages.max(), maxQueryPage > 0 {
-            return maxQueryPage
-        }
-
-        let normalPages = regexCaptureAll(pattern: #"/page/(\d+)"#, in: html, dotMatchesLine: false)
-            .compactMap { Int($0) }
-        if let maxNormalPage = normalPages.max(), maxNormalPage > 0 {
-            return maxNormalPage
-        }
-
-        return 400
+        return inferredTotalPages(from: html, fallback: defaultMaxListingPages)
     }
 
     private static func fetchJavGuruPreferredWebURL(searchPageURL: URL) async throws -> URL {
@@ -381,14 +478,14 @@ enum HiddenJavDBAPI {
         return searchPageURL
     }
 
-    private static func listURL(page: Int) -> URL {
-        guard page > 1 else { return listingURL }
-        var components = URLComponents(url: listingURL, resolvingAgainstBaseURL: false)
+    static func listURL(for baseURL: URL = listingURL, page: Int) -> URL {
+        guard page > 1 else { return baseURL }
+        var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
         var items = components?.queryItems ?? []
         items.removeAll { $0.name == "page" }
         items.append(URLQueryItem(name: "page", value: "\(page)"))
         components?.queryItems = items
-        return components?.url ?? listingURL
+        return components?.url ?? baseURL
     }
 
     private static func searchURL(query: String) -> URL {
