@@ -85,6 +85,7 @@
 		E200000000000000000000003 /* DashboardParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E200000000000000000000103 /* DashboardParserTests.swift */; };
 		F200000000000000000000001 /* UTTrackerMonthSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F200000000000000000000101 /* UTTrackerMonthSummaryTests.swift */; };
 		D2A000000000000000000006 /* HiddenSpaceCoreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000106 /* HiddenSpaceCoreViews.swift */; };
+		B7A000000000000000000006 /* HiddenBTView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7A000000000000000000106 /* HiddenBTView.swift */; };
 		D2A000000000000000000007 /* Hidden4KHDViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000107 /* Hidden4KHDViews.swift */; };
 		D2A000000000000000000008 /* Hidden4KHDAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000108 /* Hidden4KHDAPI.swift */; };
 		D2A000000000000000000009 /* HiddenJavDBViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000109 /* HiddenJavDBViews.swift */; };
@@ -243,6 +244,7 @@
 		E200000000000000000000103 /* DashboardParserTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DashboardParserTests.swift; sourceTree = "<group>"; };
 		F200000000000000000000101 /* UTTrackerMonthSummaryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UTTrackerMonthSummaryTests.swift; sourceTree = "<group>"; };
 		D2A000000000000000000106 /* HiddenSpaceCoreViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HiddenSpaceCoreViews.swift; path = EasySearch/Features/Dashboard/Views/HiddenSpaceCoreViews.swift; sourceTree = SOURCE_ROOT; };
+		B7A000000000000000000106 /* HiddenBTView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HiddenBTView.swift; path = EasySearch/Features/Dashboard/Views/HiddenBTView.swift; sourceTree = SOURCE_ROOT; };
 		D2A000000000000000000107 /* Hidden4KHDViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Hidden4KHDViews.swift; path = EasySearch/Features/Dashboard/Views/Hidden4KHDViews.swift; sourceTree = SOURCE_ROOT; };
 		D2A000000000000000000113 /* Hidden4KHDViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Hidden4KHDViewModel.swift; path = EasySearch/Features/Dashboard/Views/Hidden4KHDViewModel.swift; sourceTree = SOURCE_ROOT; };
 		D2A000000000000000000108 /* Hidden4KHDAPI.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Hidden4KHDAPI.swift; path = EasySearch/Features/Dashboard/Views/Hidden4KHDAPI.swift; sourceTree = SOURCE_ROOT; };
@@ -500,6 +502,7 @@
 			children = (
 				0F142A2111DC88139890E4CC /* DashboardView.swift */,
 				D2A000000000000000000106 /* HiddenSpaceCoreViews.swift */,
+				B7A000000000000000000106 /* HiddenBTView.swift */,
 				D2A000000000000000000107 /* Hidden4KHDViews.swift */,
 				D2A000000000000000000113 /* Hidden4KHDViewModel.swift */,
 				D2A000000000000000000108 /* Hidden4KHDAPI.swift */,
@@ -831,6 +834,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = A8000002 /* Build configuration list for PBXNativeTarget "EasySearch" */;
 			buildPhases = (
+				B7A000000000000000000007 /* Build BitTorrent */,
 				A4000000 /* Sources */,
 				A4000003 /* Frameworks */,
 				A4000002 /* Resources */,
@@ -966,6 +970,17 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		B7A000000000000000000007 /* Build BitTorrent */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ("$(SRCROOT)/TorrentEngine/build.sh", "$(SRCROOT)/TorrentEngine/go.mod", "$(SRCROOT)/TorrentEngine/go.sum", "$(SRCROOT)/TorrentEngine/main.go");
+			name = "Build BitTorrent";
+			outputPaths = ("$(BUILT_PRODUCTS_DIR)/libEasyBT.a");
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "bash \"$SRCROOT/TorrentEngine/build.sh\"";
+		};
 		F60000000000000000000504 /* Dynamic Build Version */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -1117,6 +1132,7 @@
 				D2A000000000000000000001 /* CloudSyncCoordinator.swift in Sources */,
 				683A685A33F3D4FF8465BC10 /* DashboardView.swift in Sources */,
 				D2A000000000000000000006 /* HiddenSpaceCoreViews.swift in Sources */,
+				B7A000000000000000000006 /* HiddenBTView.swift in Sources */,
 				D2A000000000000000000007 /* Hidden4KHDViews.swift in Sources */,
 				D2A000000000000000000013 /* Hidden4KHDViewModel.swift in Sources */,
 				D2A000000000000000000008 /* Hidden4KHDAPI.swift in Sources */,
@@ -1456,6 +1472,8 @@
 				);
 				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.easysearch.xp9477;
+				SWIFT_OBJC_BRIDGING_HEADER = TorrentEngine/Bridge.h;
+				OTHER_LDFLAGS = ("$(inherited)", "-lEasyBT", "-lc++", "-framework", Security, "-framework", CoreFoundation, "-lresolv");
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -1490,6 +1508,8 @@
 				);
 				MARKETING_VERSION = 2.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.easysearch.xp9477;
+				SWIFT_OBJC_BRIDGING_HEADER = TorrentEngine/Bridge.h;
+				OTHER_LDFLAGS = ("$(inherited)", "-lEasyBT", "-lc++", "-framework", Security, "-framework", CoreFoundation, "-lresolv");
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;

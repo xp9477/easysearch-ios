@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum HiddenSpaceRoute: Hashable {
+    case btDownloads
     case javDBSettings
     case fourKHD
     case fourKHDFavorites
@@ -56,6 +57,20 @@ struct HiddenSpaceView: View {
                             summary: "随机影片、喜欢与播放",
                             systemImage: "film.stack",
                             metrics: "\(javDBFavoritesCount) 喜欢 · \(javDBPlaybackCount) 点位"
+                        )
+                    }
+                    .buttonStyle(AtelierCardPressStyle())
+
+                    Rectangle()
+                        .fill(ESUI.hairline)
+                        .frame(height: 0.75)
+
+                    NavigationLink(value: HiddenSpaceRoute.btDownloads) {
+                        hiddenMonolithRow(
+                            title: "BT 下载",
+                            summary: "磁力链接与种子文件",
+                            systemImage: "arrow.down.circle",
+                            metrics: "本机"
                         )
                     }
                     .buttonStyle(AtelierCardPressStyle())
