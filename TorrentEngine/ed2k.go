@@ -158,6 +158,7 @@ func (job *edJob) run(ctx context.Context, dir string, state snapshot, hash prot
 	defer ticker.Stop()
 	last := time.Now()
 	var nextSearch time.Time
+	var meter rateMeter
 	servers = append([]string(nil), servers...)
 	for {
 		select {
@@ -183,12 +184,19 @@ func (job *edJob) run(ctx context.Context, dir string, state snapshot, hash prot
 			}
 			status := handle.GetStatus()
 			state.Peers = handle.ActiveConnections()
+			state.Sources = status.NumPeers
+			state.Checking = status.State == ed.Verifying || status.State == ed.LoadingResumeData
+			if !state.Checking {
+				meter.sample(&state, now, status.TotalReceived, status.Upload)
+			}
 			state.Received = status.TotalDone
 			if status.Paused {
 				state.Error = "电驴下载中断，请检查存储空间后重试"
 				return
 			}
 			if handle.IsFinished() {
+				state.Checking = true
+				state.Down, state.Up = 0, 0
 				job.current.Store(state)
 				state.Complete = verifyED2K(ctx, file, state.Total, hash)
 				if !state.Complete && ctx.Err() == nil {

@@ -87,6 +87,7 @@
 		F200000000000000000000001 /* UTTrackerMonthSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F200000000000000000000101 /* UTTrackerMonthSummaryTests.swift */; };
 		D2A000000000000000000006 /* HiddenSpaceCoreViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000106 /* HiddenSpaceCoreViews.swift */; };
 		B7A000000000000000000006 /* HiddenBTView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7A000000000000000000106 /* HiddenBTView.swift */; };
+		B7C000000000000000000006 /* DownloadBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C000000000000000000106 /* DownloadBackground.swift */; };
 		D2A000000000000000000007 /* Hidden4KHDViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000107 /* Hidden4KHDViews.swift */; };
 		D2A000000000000000000008 /* Hidden4KHDAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000108 /* Hidden4KHDAPI.swift */; };
 		D2A000000000000000000009 /* HiddenJavDBViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2A000000000000000000109 /* HiddenJavDBViews.swift */; };
@@ -247,6 +248,7 @@
 		F200000000000000000000101 /* UTTrackerMonthSummaryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UTTrackerMonthSummaryTests.swift; sourceTree = "<group>"; };
 		D2A000000000000000000106 /* HiddenSpaceCoreViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HiddenSpaceCoreViews.swift; path = EasySearch/Features/Dashboard/Views/HiddenSpaceCoreViews.swift; sourceTree = SOURCE_ROOT; };
 		B7A000000000000000000106 /* HiddenBTView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HiddenBTView.swift; path = EasySearch/Features/Dashboard/Views/HiddenBTView.swift; sourceTree = SOURCE_ROOT; };
+		B7C000000000000000000106 /* DownloadBackground.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DownloadBackground.swift; path = EasySearch/Features/Dashboard/Views/DownloadBackground.swift; sourceTree = SOURCE_ROOT; };
 		D2A000000000000000000107 /* Hidden4KHDViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Hidden4KHDViews.swift; path = EasySearch/Features/Dashboard/Views/Hidden4KHDViews.swift; sourceTree = SOURCE_ROOT; };
 		D2A000000000000000000113 /* Hidden4KHDViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Hidden4KHDViewModel.swift; path = EasySearch/Features/Dashboard/Views/Hidden4KHDViewModel.swift; sourceTree = SOURCE_ROOT; };
 		D2A000000000000000000108 /* Hidden4KHDAPI.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Hidden4KHDAPI.swift; path = EasySearch/Features/Dashboard/Views/Hidden4KHDAPI.swift; sourceTree = SOURCE_ROOT; };
@@ -506,6 +508,7 @@
 				0F142A2111DC88139890E4CC /* DashboardView.swift */,
 				D2A000000000000000000106 /* HiddenSpaceCoreViews.swift */,
 				B7A000000000000000000106 /* HiddenBTView.swift */,
+				B7C000000000000000000106 /* DownloadBackground.swift */,
 				D2A000000000000000000107 /* Hidden4KHDViews.swift */,
 				D2A000000000000000000113 /* Hidden4KHDViewModel.swift */,
 				D2A000000000000000000108 /* Hidden4KHDAPI.swift */,
@@ -1137,6 +1140,7 @@
 				683A685A33F3D4FF8465BC10 /* DashboardView.swift in Sources */,
 				D2A000000000000000000006 /* HiddenSpaceCoreViews.swift in Sources */,
 				B7A000000000000000000006 /* HiddenBTView.swift in Sources */,
+				B7C000000000000000000006 /* DownloadBackground.swift in Sources */,
 				D2A000000000000000000007 /* Hidden4KHDViews.swift in Sources */,
 				D2A000000000000000000013 /* Hidden4KHDViewModel.swift in Sources */,
 				D2A000000000000000000008 /* Hidden4KHDAPI.swift in Sources */,

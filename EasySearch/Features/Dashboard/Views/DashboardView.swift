@@ -18,7 +18,6 @@ public struct DashboardView: View {
     @StateObject private var hiddenJavDBViewModel = HiddenJavDBViewModel()
     @StateObject private var hiddenPresentationState = HiddenSpacePresentationState()
 
-    @Namespace private var zoomNamespace
     @State private var path = NavigationPath()
     @State private var savedHiddenSpacePath = NavigationPath()
     @State private var hasSavedHiddenSpacePath = false
@@ -27,7 +26,7 @@ public struct DashboardView: View {
     @State private var hiddenModulesUnlocked = false
     @State private var selectedFeatureID: String?
 
-    @State private var scrollOffset: CGFloat = 0
+    @State private var isHeaderCollapsed = false
     @State private var activeMachine: String = ""
     @State private var draftUTHours: Double = UTTrackerMetrics.dailyReferenceHours
     @State private var isDialDragging = false
@@ -40,10 +39,6 @@ public struct DashboardView: View {
         self.isTabActive = isTabActive
     }
 
-    private var isHeaderCollapsed: Bool {
-        scrollOffset > 28
-    }
-
     public var body: some View {
         NavigationStack(path: $path) {
             ZStack(alignment: .top) {
@@ -51,6 +46,8 @@ public struct DashboardView: View {
                     VStack(alignment: .leading, spacing: ESUI.Space.lg) {
                         editorialHeader
                             .opacity(isHeaderCollapsed ? 0 : 1)
+                            .accessibilityHidden(isHeaderCollapsed)
+                            .allowsHitTesting(!isHeaderCollapsed)
                             .animation(ESMotion.quick, value: isHeaderCollapsed)
 
                         attentionBanner
@@ -79,16 +76,16 @@ public struct DashboardView: View {
                 .refreshable {
                     await performPullToRefresh()
                 }
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    geometry.contentOffset.y + geometry.contentInsets.top
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top > 36
                 } action: { _, newValue in
-                    scrollOffset = newValue
+                    isHeaderCollapsed = newValue
                 }
                 .esScreenBackground()
 
                 if isHeaderCollapsed {
                     collapsedGlassHeader
-                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .transition(.opacity)
                         .zIndex(10)
                 }
             }
@@ -97,7 +94,7 @@ public struct DashboardView: View {
                     undoBanner(for: undoCandidate)
                         .padding(.horizontal, ESUI.screenHorizontalPadding)
                         .padding(.bottom, ESUI.Space.md)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(ESMotion.appear)
                         .zIndex(20)
                 }
             }
@@ -110,13 +107,14 @@ public struct DashboardView: View {
                         .environmentObject(hiddenJavDBViewModel)
                         .environmentObject(hiddenPresentationState)
                         .toolbarVisibility(.visible, for: .navigationBar)
-                        .navigationTransition(.zoom(sourceID: featureId, in: zoomNamespace))
+                        .esScreenBackground()
                 } else {
                     ESEmptyState(title: "模块不存在", systemImage: "questionmark.circle")
                 }
             }
             .navigationDestination(for: HiddenSpaceRoute.self) { route in
                 hiddenSpaceDestination(for: route)
+                    .esScreenBackground()
             }
             .id(navigationStackIdentity)
             .onChange(of: path.count) { _, count in
@@ -125,6 +123,7 @@ public struct DashboardView: View {
                 }
             }
         }
+        .esScreenBackground()
         .overlay {
             if scenePhase != .active && shouldMaskHiddenFeatures {
                 Color.black.opacity(0.95).ignoresSafeArea()
@@ -243,13 +242,6 @@ public struct DashboardView: View {
                         Circle()
                             .fill(cloudIndicatorColor)
                             .frame(width: 6, height: 6)
-                            .scaleEffect(cloudViewModel.isCloudBusy ? 1.25 : 1.0)
-                            .animation(
-                                cloudViewModel.isCloudBusy
-                                    ? .easeInOut(duration: 0.65).repeatForever(autoreverses: true)
-                                    : .default,
-                                value: cloudViewModel.isCloudBusy
-                            )
 
                         if cloudViewModel.isCloudBusy {
                             Text("同步中")
@@ -257,7 +249,7 @@ public struct DashboardView: View {
                                 .foregroundStyle(ESUI.inkSecondary)
                         }
                     }
-                    .frame(minWidth: 22, minHeight: 28)
+                    .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -276,7 +268,7 @@ public struct DashboardView: View {
                     Image(systemName: "gearshape")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(ESUI.inkPrimary)
-                        .frame(width: 24, height: 28)
+                        .frame(width: 44, height: 44)
 
                     if settingsNeedsAttention {
                         Circle()
@@ -291,7 +283,7 @@ public struct DashboardView: View {
             .accessibilityLabel("设置")
         }
         .padding(.horizontal, 12)
-        .frame(height: 36)
+        .frame(minHeight: 44)
         .background(
             Capsule()
                 .fill(ESUI.surface.opacity(0.92))
@@ -353,14 +345,14 @@ public struct DashboardView: View {
                 Image(systemName: "gearshape")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(ESUI.inkPrimary)
-                    .frame(width: 28, height: 28)
+                    .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("设置")
         }
         .padding(.horizontal, 16)
         .frame(height: 44)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .glassEffect(.regular, in: .capsule)
         .padding(.horizontal, ESUI.screenHorizontalPadding)
         .padding(.top, ESUI.Space.xxs)
         .frame(maxWidth: 640)
@@ -512,9 +504,6 @@ public struct DashboardView: View {
             }
         }
         .orbitBentoCard(padding: 22)
-        .matchedTransitionSource(id: "uttracker", in: zoomNamespace) { source in
-            source.clipShape(RoundedRectangle(cornerRadius: ESUI.Radius.bento, style: .continuous))
-        }
     }
 
     private var machineSelectorMenu: some View {
@@ -755,7 +744,7 @@ public struct DashboardView: View {
                         expenseCheckItem(claim: claim, field: fields[3])
                     }
                 }
-                .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                .transition(.opacity)
             }
 
             if let travel = activeTravelClaim {
@@ -784,9 +773,6 @@ public struct DashboardView: View {
             }
         }
         .orbitBentoCard(padding: 22)
-        .matchedTransitionSource(id: "expense-assistant", in: zoomNamespace) { source in
-            source.clipShape(RoundedRectangle(cornerRadius: ESUI.Radius.bento, style: .continuous))
-        }
     }
 
     private func expenseCheckItem(claim: MonthlyExpenseClaim, field: MonthlyExpenseField) -> some View {
@@ -820,7 +806,7 @@ public struct DashboardView: View {
                             .frame(width: 18, height: 18)
                     }
                 }
-                .animation(.spring(duration: 0.22, bounce: 0.25), value: status)
+                .animation(ESMotion.quick, value: status)
 
                 Text(field.title)
                     .font(.subheadline)
@@ -955,9 +941,6 @@ public struct DashboardView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(AtelierCardPressStyle())
-        .matchedTransitionSource(id: feature.id, in: zoomNamespace) { source in
-            source.clipShape(RoundedRectangle(cornerRadius: ESUI.Radius.bento, style: .continuous))
-        }
         .contextMenu {
             if globalIndex > 0 {
                 Button("上移", systemImage: "arrow.up") {
@@ -1055,9 +1038,6 @@ public struct DashboardView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(AtelierCardPressStyle())
-                .matchedTransitionSource(id: feature.id, in: zoomNamespace) { source in
-                    source.clipShape(RoundedRectangle(cornerRadius: ESUI.Radius.bento, style: .continuous))
-                }
             }
         }
     }

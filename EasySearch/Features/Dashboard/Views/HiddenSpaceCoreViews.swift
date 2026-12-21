@@ -29,117 +29,44 @@ final class HiddenSpacePresentationState: ObservableObject {
 }
 
 struct HiddenSpaceView: View {
-    @State private var fourKHDFavoritesCount = 0
-    @State private var javDBFavoritesCount = 0
-    @State private var javDBPlaybackCount = 0
+    @EnvironmentObject private var albums: HiddenSpaceViewModel
+    @EnvironmentObject private var movies: HiddenJavDBViewModel
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: ESUI.Space.lg) {
-                VStack(spacing: 0) {
-                    NavigationLink(value: HiddenSpaceRoute.fourKHD) {
-                        hiddenMonolithRow(
-                            title: "4khd",
-                            summary: "随机封面、专辑与喜欢",
-                            systemImage: "photo.stack",
-                            metrics: "\(fourKHDFavoritesCount) 喜欢"
-                        )
-                    }
-                    .buttonStyle(AtelierCardPressStyle())
-
-                    Rectangle()
-                        .fill(ESUI.hairline)
-                        .frame(height: 0.75)
-
-                    NavigationLink(value: HiddenSpaceRoute.javDB) {
-                        hiddenMonolithRow(
-                            title: "javdb",
-                            summary: "随机影片、喜欢与播放",
-                            systemImage: "film.stack",
-                            metrics: "\(javDBFavoritesCount) 喜欢 · \(javDBPlaybackCount) 点位"
-                        )
-                    }
-                    .buttonStyle(AtelierCardPressStyle())
-
-                    Rectangle()
-                        .fill(ESUI.hairline)
-                        .frame(height: 0.75)
-
-                    NavigationLink(value: HiddenSpaceRoute.btDownloads) {
-                        hiddenMonolithRow(
-                            title: "BT / eD2k 下载",
-                            summary: "磁力链接、电驴链接与种子文件",
-                            systemImage: "arrow.down.circle",
-                            metrics: "本机"
-                        )
-                    }
-                    .buttonStyle(AtelierCardPressStyle())
+        List {
+            Section {
+                NavigationLink(value: HiddenSpaceRoute.fourKHD) {
+                    row("4khd", icon: "photo.stack", detail: "随机专辑 · \(albums.totalFavoritesCount) 个喜欢")
                 }
-                .background(
-                    RoundedRectangle(cornerRadius: ESUI.Radius.bento, style: .continuous)
-                        .fill(ESUI.surface)
-                )
-                .clipShape(RoundedRectangle(cornerRadius: ESUI.Radius.bento, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: ESUI.Radius.bento, style: .continuous)
-                        .strokeBorder(ESUI.hairline, lineWidth: 0.75)
-                )
+                NavigationLink(value: HiddenSpaceRoute.javDB) {
+                    row("javdb", icon: "film.stack", detail: "随机影片 · \(movies.favoriteMovies.count) 个喜欢 · \(movies.favoritePlaybacks.count) 个点位")
+                }
             }
-            .padding(.horizontal, ESUI.screenHorizontalPadding)
-            .padding(.top, ESUI.Space.sm)
-            .padding(.bottom, ESUI.Space.xxl)
+            .listRowBackground(ESUI.surface)
+
+            Section {
+                NavigationLink(value: HiddenSpaceRoute.btDownloads) {
+                    row("BT / eD2k 下载", icon: "arrow.down.circle", detail: "磁力链接、电驴链接与种子文件")
+                }
+            }
+            .listRowBackground(ESUI.surface)
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
         .esScreenBackground()
         .navigationTitle("隐藏空间")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear(perform: refreshSummary)
-        .onReceive(NotificationCenter.default.publisher(for: .hiddenSpaceSettingsDidChange)) { _ in
-            refreshSummary()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
-            refreshSummary()
-        }
     }
 
-    private func hiddenMonolithRow(
-        title: String,
-        summary: String,
-        systemImage: String,
-        metrics: String
-    ) -> some View {
-        let accent = ESUI.moduleColor(for: "hidden-space")
-        return HStack(spacing: ESUI.Space.md) {
-            Image(systemName: systemImage)
-                .font(.system(size: 18, weight: .regular))
-                .foregroundStyle(accent)
-                .frame(width: 24)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(ESUI.inkPrimary)
-                Text(summary)
-                    .font(.caption)
-                    .foregroundStyle(ESUI.inkSecondary)
+    private func row(_ title: String, icon: String, detail: String) -> some View {
+        HStack(spacing: ESUI.Space.sm) {
+            ESFeatureIcon(systemName: icon, color: ESUI.moduleColor(for: "hidden-space"))
+            VStack(alignment: .leading, spacing: ESUI.Space.xxs) {
+                Text(title).font(.body.weight(.medium))
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
             }
-
-            Spacer(minLength: 8)
-
-            Text(metrics)
-                .font(.caption.weight(.medium).monospacedDigit())
-                .foregroundStyle(ESUI.inkSecondary)
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(ESUI.inkTertiary)
         }
-        .padding(20)
-        .contentShape(Rectangle())
-    }
-
-    private func refreshSummary() {
-        fourKHDFavoritesCount = Hidden4KHDLocalStore.loadFavoriteAlbums().count + Hidden4KHDLocalStore.loadFavoriteImages().count
-        javDBFavoritesCount = HiddenJavDBLocalStore.loadFavoriteMovies().count
-        javDBPlaybackCount = HiddenJavDBLocalStore.loadFavoritePlaybacks().count
+        .padding(.vertical, ESUI.Space.xs)
+        .accessibilityElement(children: .combine)
     }
 }

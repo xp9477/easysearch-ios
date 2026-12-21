@@ -100,7 +100,9 @@ struct EasySearchApp: App {
                     await statusCenter.refresh()
                 }
                 .onChange(of: scenePhase) { _, phase in
+                    if phase == .background { DownloadBackground.shared.enteredBackground() }
                     guard phase == .active else { return }
+                    DownloadBackground.shared.enteredForeground()
                     Task {
                         await UTNotificationManager.shared.refreshStateAndSchedules()
                         await ExpenseAssistantNotificationManager.shared.refreshStateAndSchedules()

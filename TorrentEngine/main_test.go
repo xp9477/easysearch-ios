@@ -70,3 +70,18 @@ func TestLocalDownload(t *testing.T) {
 	}
 	t.Fatal("transfer timed out")
 }
+
+func TestTransferRates(t *testing.T) {
+	var meter rateMeter
+	state := snapshot{Received: 102400}
+	start := time.Now()
+	meter.sample(&state, start, 0, 0)
+	meter.sample(&state, start.Add(2*time.Second), 2048, 512)
+	if state.Down != 1024 || state.Up != 256 {
+		t.Fatalf("incorrect rates: %+v", state)
+	}
+	meter.sample(&state, start.Add(9*time.Second), 2048, 512)
+	if state.Down != 0 || state.Up != 0 {
+		t.Fatal("stale rates after suspension")
+	}
+}

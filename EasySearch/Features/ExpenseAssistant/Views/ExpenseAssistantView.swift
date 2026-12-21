@@ -29,10 +29,10 @@ public struct ExpenseAssistantView: View {
 
                 if selectedTab == .monthly {
                     monthlyClaimsSection
-                        .transition(.opacity.combined(with: .move(edge: .leading)))
+                        .transition(.opacity)
                 } else {
                     travelClaimsSection
-                        .transition(.opacity.combined(with: .move(edge: .trailing)))
+                        .transition(.opacity)
                 }
             }
             .padding(.horizontal, ESUI.screenHorizontalPadding)
@@ -356,7 +356,7 @@ private struct MonthlyAtelierCard: View {
                             .frame(width: 18, height: 18)
                     }
                 }
-                .animation(.spring(duration: 0.22, bounce: 0.25), value: status)
+                .animation(ESMotion.quick, value: status)
 
                 Text(field.title)
                     .font(.subheadline)

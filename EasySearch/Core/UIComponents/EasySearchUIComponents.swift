@@ -76,15 +76,15 @@ enum ESUI {
 
     static var inkSecondary: Color {
         adaptive(
-            light: (0.471, 0.455, 0.424, 1.0),
-            dark: (0.557, 0.541, 0.502, 1.0)
+            light: (0.396, 0.38, 0.35, 1.0),
+            dark: (0.67, 0.66, 0.63, 1.0)
         )
     }
 
     static var inkTertiary: Color {
         adaptive(
-            light: (0.671, 0.651, 0.616, 1.0),
-            dark: (0.369, 0.357, 0.329, 1.0)
+            light: (0.46, 0.44, 0.41, 1.0),
+            dark: (0.56, 0.55, 0.52, 1.0)
         )
     }
 
@@ -188,7 +188,7 @@ enum ESMotion {
     }
 
     static var content: Animation {
-        reduceMotion ? .easeOut(duration: 0.16) : .spring(duration: 0.36, bounce: 0.08)
+        reduceMotion ? .easeOut(duration: 0.16) : .smooth(duration: 0.3)
     }
 
     static var value: Animation {
@@ -198,7 +198,7 @@ enum ESMotion {
     static var appear: AnyTransition {
         reduceMotion
             ? .opacity
-            : .opacity.combined(with: .move(edge: .bottom))
+            : .opacity.combined(with: .offset(y: 8))
     }
 
     static var reduceMotionSafeTopBanner: AnyTransition {
@@ -223,9 +223,8 @@ struct ESCardButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.94 : 1)
-            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.985 : 1))
-            .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0.15), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.78 : 1)
+            .animation(reduceMotion ? nil : ESMotion.press, value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, isPressed in
                 guard haptics, isPressed else { return }
                 ESHaptics.tap()
@@ -233,21 +232,7 @@ struct ESCardButtonStyle: ButtonStyle {
     }
 }
 
-struct AtelierCardPressStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var haptics: Bool = true
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.96 : 1)
-            .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.985 : 1))
-            .animation(reduceMotion ? nil : .spring(duration: 0.24, bounce: 0.15), value: configuration.isPressed)
-            .onChange(of: configuration.isPressed) { _, isPressed in
-                guard haptics, isPressed else { return }
-                ESHaptics.tap()
-            }
-    }
-}
+typealias AtelierCardPressStyle = ESCardButtonStyle
 
 // MARK: - Paper Surface Modifiers
 
@@ -269,9 +254,9 @@ private struct OrbitSurfaceModifier: ViewModifier {
                     }
                     .shadow(
                         color: .black.opacity(colorScheme == .dark ? 0.28 : 0.045),
-                        radius: colorScheme == .dark ? 22 : 28,
+                        radius: colorScheme == .dark ? 8 : 10,
                         x: 0,
-                        y: 12
+                        y: 4
                     )
             }
             .overlay {

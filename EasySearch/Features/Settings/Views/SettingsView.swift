@@ -63,7 +63,9 @@ struct SettingsView: View {
                     .fontWeight(.semibold)
                 }
             }
-            .navigationDestination(for: SettingsRoute.self, destination: settingsDestination)
+            .navigationDestination(for: SettingsRoute.self) { route in
+                settingsDestination(for: route).esScreenBackground()
+            }
             .task {
                 await cloudViewModel.prepareIfNeeded()
                 await UTNotificationManager.shared.configure()
@@ -75,6 +77,7 @@ struct SettingsView: View {
                 handlePendingRouteIfNeeded()
             }
         }
+        .esScreenBackground()
     }
 
     private func moduleLink(_ title: String, icon: String, id: String, route: SettingsRoute, permissionsOnly: Bool = false) -> some View {
