@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 
 	"github.com/anacrolix/torrent"
@@ -77,6 +78,9 @@ func start(dir, magnet string) (*session, string) {
 }
 
 func update(dir, magnet string) snapshot {
+	if strings.HasPrefix(strings.ToLower(magnet), "ed2k://") {
+		return updateED2K(dir, magnet)
+	}
 	s := active[dir]
 	if s == nil {
 		var message string
@@ -115,6 +119,10 @@ func update(dir, magnet string) snapshot {
 }
 
 func stop(dir string) {
+	if job := edJobs[dir]; job != nil {
+		job.stop()
+		delete(edJobs, dir)
+	}
 	if s := active[dir]; s != nil {
 		s.close()
 		delete(active, dir)

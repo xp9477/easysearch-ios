@@ -13,6 +13,7 @@
 		F40000000000000000000021 /* WebDAVMovePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000124 /* WebDAVMovePickerView.swift */; };
 		F40000000000000000000022 /* ExternalStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40000000000000000000125 /* ExternalStorageTests.swift */; };
 		F60000000000000000000001 /* ExternalStorageLicenses.txt in Resources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000100 /* ExternalStorageLicenses.txt */; };
+		B7E000000000000000000001 /* goed2k-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = B7E000000000000000000100 /* goed2k-LICENSE.txt */; };
 		F60000000000000000000003 /* AMSMB2 in Frameworks */ = {isa = PBXBuildFile; productRef = E40000000000000000000002 /* AMSMB2 */; };
 		F60000000000000000000010 /* EasySearchFileProvider.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F60000000000000000000120 /* EasySearchFileProvider.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F60000000000000000000011 /* ExternalStorageClientProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = F60000000000000000000101 /* ExternalStorageClientProtocol.swift */; };
@@ -181,6 +182,7 @@
 		F40000000000000000000124 /* WebDAVMovePickerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WebDAVMovePickerView.swift; path = EasySearch/Features/WebDAV/Views/WebDAVMovePickerView.swift; sourceTree = SOURCE_ROOT; };
 		F40000000000000000000125 /* ExternalStorageTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ExternalStorageTests.swift; sourceTree = "<group>"; };
 		F60000000000000000000100 /* ExternalStorageLicenses.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ExternalStorageLicenses.txt; sourceTree = "<group>"; };
+		B7E000000000000000000100 /* goed2k-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "TorrentEngine/goed2k-LICENSE.txt"; sourceTree = SOURCE_ROOT; };
 		F60000000000000000000101 /* ExternalStorageClientProtocol.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExternalStorageClientProtocol.swift; path = EasySearch/Features/ExternalStorage/ExternalStorageClientProtocol.swift; sourceTree = SOURCE_ROOT; };
 		F60000000000000000000102 /* ExternalStorageError.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExternalStorageError.swift; path = EasySearch/Features/ExternalStorage/ExternalStorageError.swift; sourceTree = SOURCE_ROOT; };
 		F60000000000000000000103 /* ExternalStorageFilesCoordinator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExternalStorageFilesCoordinator.swift; path = EasySearch/Features/ExternalStorage/ExternalStorageFilesCoordinator.swift; sourceTree = SOURCE_ROOT; };
@@ -464,6 +466,7 @@
 			isa = PBXGroup;
 			children = (
 				F60000000000000000000100 /* ExternalStorageLicenses.txt */,
+				B7E000000000000000000100 /* goed2k-LICENSE.txt */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -957,6 +960,7 @@
 			files = (
 				A1000009 /* Assets.xcassets in Resources */,
 				F60000000000000000000001 /* ExternalStorageLicenses.txt in Resources */,
+				B7E000000000000000000001 /* goed2k-LICENSE.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -974,7 +978,7 @@
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = ();
-			inputPaths = ("$(SRCROOT)/TorrentEngine/build.sh", "$(SRCROOT)/TorrentEngine/go.mod", "$(SRCROOT)/TorrentEngine/go.sum", "$(SRCROOT)/TorrentEngine/main.go");
+			inputPaths = ("$(SRCROOT)/TorrentEngine/build.sh", "$(SRCROOT)/TorrentEngine/go.mod", "$(SRCROOT)/TorrentEngine/go.sum", "$(SRCROOT)/TorrentEngine/main.go", "$(SRCROOT)/TorrentEngine/ed2k.go");
 			name = "Build BitTorrent";
 			outputPaths = ("$(BUILT_PRODUCTS_DIR)/libEasyBT.a");
 			runOnlyForDeploymentPostprocessing = 0;

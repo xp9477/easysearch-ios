@@ -67,8 +67,8 @@ struct HiddenSpaceView: View {
 
                     NavigationLink(value: HiddenSpaceRoute.btDownloads) {
                         hiddenMonolithRow(
-                            title: "BT 下载",
-                            summary: "磁力链接与种子文件",
+                            title: "BT / eD2k 下载",
+                            summary: "磁力链接、电驴链接与种子文件",
                             systemImage: "arrow.down.circle",
                             metrics: "本机"
                         )

@@ -22,6 +22,10 @@ private struct BTDownload: Identifiable, Codable, Equatable {
         if complete { return "已完成" }
         if !error.isEmpty { return error }
         if paused { return "已暂停" }
+        if hash.hasPrefix("ed2k:") {
+            if received == total { return "eD2k · 正在校验" }
+            return peers == 0 ? "eD2k · 正在寻找来源" : "eD2k · 下载中 · \(peers) 个连接"
+        }
         return (total == 0 ? "获取元数据" : "下载中") + " · \(peers) 个连接"
     }
 }
@@ -40,7 +44,7 @@ private struct BTSnapshot: Decodable {
 
 private enum BTFailure: String, LocalizedError {
     case duplicate = "此任务已存在"
-    case invalid = "请输入有效的磁力链接或选择不超过 16 MB 的 .torrent 文件"
+    case invalid = "请输入磁力或电驴链接，或选择不超过 16 MB 的 .torrent 文件"
     case engine = "下载引擎没有响应"
     var errorDescription: String? { rawValue }
 }
@@ -103,7 +107,7 @@ private actor BTStore {
                 guard file.pathExtension.lowercased() == "torrent", values.isRegularFile == true,
                       let size = values.fileSize, (1...16_777_216).contains(size) else { throw BTFailure.invalid }
                 try disk.copyItem(at: file, to: job.folder.appending(path: "source.torrent"))
-            } else if !magnet.lowercased().hasPrefix("magnet:?") {
+            } else if !magnet.lowercased().hasPrefix("magnet:?") && !magnet.lowercased().hasPrefix("ed2k://") {
                 throw BTFailure.invalid
             }
             let started = try update(job)
@@ -190,7 +194,7 @@ struct HiddenBTView: View {
     var body: some View {
         List {
             Section {
-                TextField("粘贴 magnet:? 链接", text: $magnet, axis: .vertical)
+                TextField("粘贴 magnet:? 或 ed2k:// 链接", text: $magnet, axis: .vertical)
                     .lineLimit(1...3)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -239,7 +243,7 @@ struct HiddenBTView: View {
         }
         .scrollContentBackground(.hidden)
         .esScreenBackground()
-        .navigationTitle("BT 下载")
+        .navigationTitle("BT / eD2k 下载")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $viewing) { job in
             NavigationStack {
@@ -251,7 +255,7 @@ struct HiddenBTView: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "torrent") ?? .data]) { result in
             manager.perform { try await $0.add(magnet: "", file: result.get()) }
         }
-        .alert("BT 下载", isPresented: Binding(get: { manager.error != nil }, set: { if !$0 { manager.error = nil } })) {
+        .alert("BT / eD2k 下载", isPresented: Binding(get: { manager.error != nil }, set: { if !$0 { manager.error = nil } })) {
             Button("好") { manager.error = nil }
         } message: { Text(manager.error ?? "") }
         .confirmationDialog("删除任务和本机文件？", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { job in

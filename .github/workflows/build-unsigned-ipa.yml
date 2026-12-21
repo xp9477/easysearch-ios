@@ -37,7 +37,7 @@ jobs:
           go-version-file: TorrentEngine/go.mod
           cache-dependency-path: TorrentEngine/go.sum
 
-      - name: Test local BitTorrent transfer
+      - name: Test local BitTorrent and eD2k transfers
         working-directory: TorrentEngine
         run: go test -tags nosqlite,noboltdb ./...
 
