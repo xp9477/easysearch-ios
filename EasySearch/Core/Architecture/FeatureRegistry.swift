@@ -30,8 +30,6 @@ public class FeatureRegistry: ObservableObject {
     public init() {
         features.append(UTTrackerFeature())
         features.append(ExpenseAssistantFeature())
-        features.append(QingLongFeature())
-        features.append(WebDAVFeature())
         features.append(HiddenSpaceFeature())
         reloadModuleFeatureOrder()
     }
@@ -116,7 +114,6 @@ public final class FeatureStatusCenter: ObservableObject {
 
     @Published public private(set) var summaries: [String: FeatureStatusSummary] = [:]
     @Published public private(set) var cloudSummary = FeatureStatusSummary(kind: .needsConfiguration, text: "仅本地")
-    @Published public private(set) var qingLongSummary = FeatureStatusSummary(kind: .needsConfiguration, text: "未连接")
 
     /// Optional registry used so status refresh queries each feature instead of hardcoding stores here.
     weak var registry: FeatureRegistry?
@@ -149,20 +146,10 @@ public final class FeatureStatusCenter: ObservableObject {
             cloudSummary = FeatureStatusSummary(kind: .needsConfiguration, text: "未登录")
         }
 
-        let qingLong = QingLongPanelLocalStore().loadProfile()
-        qingLongSummary = qingLong == nil
-            ? FeatureStatusSummary(kind: .needsConfiguration, text: "未连接")
-            : FeatureStatusSummary(kind: .ready, text: "已连接")
-
         var next: [String: FeatureStatusSummary] = [:]
         let features = registry?.features ?? []
         for feature in features where feature.placement == .moduleList || feature.placement == .hiddenModule {
             next[feature.id] = await feature.statusSummary()
-        }
-
-        // Keep cross-cutting aliases used by Settings UI.
-        if next["qinglong-management"] == nil {
-            next["qinglong-management"] = qingLongSummary
         }
 
         summaries = next

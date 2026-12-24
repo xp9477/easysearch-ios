@@ -308,38 +308,6 @@ final class CloudSyncViewModel: ObservableObject {
         }
     }
 
-    func syncQingLongProfileUpsertIfPossible(_ profile: QingLongPanelProfile) async {
-        guard let expectedUserID = await preparedMutationUserID() else { return }
-
-        do {
-            try await cloudService.upsertQingLongPanelProfile(
-                profile,
-                expectedUserID: expectedUserID
-            )
-            guard mutationAccountIsCurrent(expectedUserID) else { return }
-            report("已同步青龙面板配置到云端")
-        } catch {
-            guard mutationAccountIsCurrent(expectedUserID) else { return }
-            handleCloudMutationError(error, fallbackMessage: "青龙面板配置同步失败")
-        }
-    }
-
-    func syncQingLongProfileDeletionIfPossible(profileID: String) async {
-        guard let expectedUserID = await preparedMutationUserID() else { return }
-
-        do {
-            try await cloudService.deleteQingLongPanelProfile(
-                id: profileID,
-                expectedUserID: expectedUserID
-            )
-            guard mutationAccountIsCurrent(expectedUserID) else { return }
-            report("已从云端移除青龙面板配置")
-        } catch {
-            guard mutationAccountIsCurrent(expectedUserID) else { return }
-            handleCloudMutationError(error, fallbackMessage: "青龙面板配置删除失败")
-        }
-    }
-
     func syncExpenseMonthlyClaimIfPossible(_ claim: MonthlyExpenseClaim) async {
         guard let expectedUserID = await preparedMutationUserID() else { return }
         do {
@@ -494,33 +462,6 @@ final class CloudSyncViewModel: ObservableObject {
                     )
                 },
                 merge: HiddenCloudMerge.utEntries
-            ).eraseToAnyCollection(),
-            CloudSyncCollection(
-                label: "青龙",
-                unit: "个",
-                loadLocal: {
-                    QingLongPanelLocalStore().loadProfile().map { [$0] } ?? []
-                },
-                fetchRemote: {
-                    try await self.cloudService.fetchQingLongPanelProfiles(
-                        expectedUserID: expectedUserID
-                    )
-                },
-                saveLocal: { profiles in
-                    let store = QingLongPanelLocalStore()
-                    if let profile = profiles.first {
-                        store.saveProfile(profile, postsNotification: true)
-                    } else {
-                        store.deleteProfile()
-                    }
-                },
-                upsertRemote: {
-                    try await self.cloudService.upsertQingLongPanelProfiles(
-                        $0,
-                        expectedUserID: expectedUserID
-                    )
-                },
-                merge: HiddenCloudMerge.qingLongProfiles
             ).eraseToAnyCollection(),
             CloudSyncCollection(
                 label: "月度报销",

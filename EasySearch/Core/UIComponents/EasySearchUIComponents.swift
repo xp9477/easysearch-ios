@@ -126,8 +126,6 @@ enum ESUI {
         switch featureID {
         case "uttracker": return sage
         case "expense-assistant": return terracotta
-        case "qinglong-management": return sage
-        case "webdav": return inkPrimary
         case "utilities": return inkSecondary
         case "hidden-space": return Color(red: 0.46, green: 0.36, blue: 0.72)
         default: return sage

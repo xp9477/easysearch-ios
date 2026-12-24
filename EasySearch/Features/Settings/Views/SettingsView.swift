@@ -5,7 +5,6 @@ struct SettingsView: View {
     @EnvironmentObject private var navigationState: AppNavigationState
     @EnvironmentObject private var statusCenter: FeatureStatusCenter
     @ObservedObject private var cloudViewModel = CloudSyncViewModel.shared
-    @ObservedObject private var webDAVSettingsStore = WebDAVSettingsStore.shared
     @ObservedObject private var appUpdateService = AppUpdateService.shared
     @State private var path = NavigationPath()
 
@@ -33,8 +32,6 @@ struct SettingsView: View {
                 Section("模块") {
                     moduleLink("UT 记录", icon: "chart.bar.doc.horizontal", id: "uttracker", route: .utTracker, permissionsOnly: true)
                     moduleLink("报销助手", icon: "receipt", id: "expense-assistant", route: .expenseAssistant, permissionsOnly: true)
-                    moduleLink("青龙管理", icon: "server.rack", id: "qinglong-management", route: .qingLong)
-                    moduleLink("外置存储", icon: "externaldrive.fill", id: "webdav", route: .webDAV)
                 }
                 .listRowBackground(ESUI.surface)
                 .listRowSeparatorTint(ESUI.hairline)
@@ -103,8 +100,6 @@ struct SettingsView: View {
         case .cloudSync: CloudSyncSettingsDetailView()
         case .utTracker: UTTrackerSettingsDetailView()
         case .expenseAssistant: ExpenseAssistantSettingsDetailView()
-        case .qingLong: QingLongSettingsDetailView()
-        case .webDAV: WebDAVSettingsView(store: webDAVSettingsStore)
         case .softwareUpdate: SoftwareUpdateView(service: appUpdateService)
         case .hiddenSpace: HiddenSpaceSettingsHubView()
         }

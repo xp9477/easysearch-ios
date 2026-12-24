@@ -4,8 +4,6 @@ enum SettingsRoute: Hashable {
     case cloudSync
     case utTracker
     case expenseAssistant
-    case qingLong
-    case webDAV
     case softwareUpdate
     case hiddenSpace
 }
@@ -51,12 +49,6 @@ final class AppNavigationState: ObservableObject {
         case "expense":
             openModule("expense-assistant")
             return true
-        case "storage", "webdav":
-            openModule("webdav")
-            return true
-        case "qinglong":
-            openModule("qinglong-management")
-            return true
         case "settings":
             openSettings()
             return true
@@ -87,11 +79,9 @@ struct EasySearchApp: App {
                 .tint(ESUI.sage)
                 .onAppear {
                     statusCenter.attach(registry: registry)
-                    ShareActionRegistry.register(WebDAVStoreShareAction())
                 }
                 .task {
                     statusCenter.attach(registry: registry)
-                    ShareActionRegistry.register(WebDAVStoreShareAction())
                     await UTNotificationManager.shared.configure()
                     await UTNotificationManager.shared.refreshSchedulesIfAuthorized()
                     await ExpenseAssistantNotificationManager.shared.configure()
@@ -100,9 +90,7 @@ struct EasySearchApp: App {
                     await statusCenter.refresh()
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .background { DownloadBackground.shared.enteredBackground() }
                     guard phase == .active else { return }
-                    DownloadBackground.shared.enteredForeground()
                     Task {
                         await UTNotificationManager.shared.refreshStateAndSchedules()
                         await ExpenseAssistantNotificationManager.shared.refreshStateAndSchedules()
@@ -131,7 +119,13 @@ enum RemovedFeatureData {
         "currencyConverter.cachedRates.v2",
         "currencyConverter.cachedDate.v2",
         "currencyConverter.cachedRate",
-        "currencyConverter.cachedDate"
+        "currencyConverter.cachedDate",
+        "qinglong.panel_profile.v1",
+        "webdav.locations.v2",
+        "webdav.selectedLocationID",
+        "webdav.showsHiddenFolders",
+        "webdav.baseURL",
+        "webdav.username"
     ]
 
     static func cleanup(
@@ -143,7 +137,14 @@ enum RemovedFeatureData {
         // Clean up removed feature IDs from persisted module ordering if present.
         let orderKey = "featureRegistry.moduleFeatureOrder"
         if let savedOrder = userDefaults.stringArray(forKey: orderKey) {
-            let pruned = savedOrder.filter { $0 != "training-log" && $0 != "easysearch" && $0 != "currency" }
+            let removedIDs: Set<String> = [
+                "training-log",
+                "easysearch",
+                "currency",
+                "qinglong-management",
+                "webdav"
+            ]
+            let pruned = savedOrder.filter { !removedIDs.contains($0) }
             if pruned != savedOrder {
                 userDefaults.set(pruned, forKey: orderKey)
             }
@@ -167,16 +168,13 @@ enum RemovedFeatureData {
 }
 
 private struct AppShellView: View {
-    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var navigationState = AppNavigationState()
-    @StateObject private var shareInboxCoordinator = ShareInboxCoordinator()
     @ObservedObject private var shortcutRouter = AppShortcutRouter.shared
 
     var body: some View {
         DashboardView(isTabActive: !navigationState.isPresentingSettings)
             .environmentObject(navigationState)
             .task {
-                shareInboxCoordinator.refreshIfNeeded()
                 shortcutRouter.consume(into: navigationState)
             }
             .onChange(of: shortcutRouter.pendingShortcutType) { _, newValue in
@@ -184,22 +182,11 @@ private struct AppShellView: View {
                 shortcutRouter.consume(into: navigationState)
             }
             .onOpenURL { url in
-                if navigationState.handleDeepLink(url) { return }
-                shareInboxCoordinator.handleIncomingURL(url)
-            }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active {
-                    shareInboxCoordinator.refreshIfNeeded()
-                }
+                _ = navigationState.handleDeepLink(url)
             }
             .sheet(isPresented: $navigationState.isPresentingSettings) {
                 SettingsView()
                     .environmentObject(navigationState)
-            }
-            .sheet(item: $shareInboxCoordinator.presentedBatch) { batch in
-                IncomingShareActionsView(items: batch.items) { _ in
-                    shareInboxCoordinator.consume(batch)
-                }
             }
     }
 }

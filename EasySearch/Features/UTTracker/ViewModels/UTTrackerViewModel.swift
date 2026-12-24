@@ -108,14 +108,15 @@ final class UTTrackerViewModel: ObservableObject {
     }
 
     func recentMonthSummaries(limit: Int = 6) -> [UTMonthSummary] {
-        let currentMonthStart = monthInterval(for: Date()).start
+        let now = Date()
+        let currentMonthStart = monthInterval(for: now).start
 
         return (0..<limit).compactMap { offset in
             guard let monthStart = calendar.date(byAdding: .month, value: -offset, to: currentMonthStart) else {
                 return nil
             }
 
-            return monthSummary(monthStartingAt: monthStart)
+            return monthSummary(monthStartingAt: monthStart, now: offset == 0 ? now : nil)
         }
     }
 
@@ -230,26 +231,18 @@ final class UTTrackerViewModel: ObservableObject {
     }
 
     private func monthSummary(monthStartingAt monthStart: Date, now: Date? = nil) -> UTMonthSummary {
-        let interval = monthInterval(for: monthStart)
-        let monthEnd = calendar.date(byAdding: .day, value: -1, to: interval.end) ?? monthStart
-        let elapsedInterval = calendar.utMonthElapsedInterval(in: interval, asOf: now ?? interval.end)
-        let totalWorkingDays = calendar.utWorkingDays(in: interval, holidayCalendar: holidayCalendar)
-        let elapsedWorkingDays = calendar.utWorkingDays(in: elapsedInterval, holidayCalendar: holidayCalendar)
-        let totalHours = entries(in: interval)
-            .reduce(0) { $0 + $1.hours }
-
-        return UTMonthSummary(
-            monthStart: monthStart,
-            monthEnd: monthEnd,
-            totalHours: totalHours,
-            elapsedWorkingDays: elapsedWorkingDays.count,
-            totalWorkingDays: totalWorkingDays.count
+        UTTrackerSnapshot.monthSummary(
+            entries: entries,
+            for: monthStart,
+            asOf: now,
+            calendar: calendar,
+            holidayCalendar: holidayCalendar
         )
     }
 
     private func entries(in interval: DateInterval) -> [UTEntry] {
         entries
-            .filter { interval.contains($0.date) }
+            .filter { calendar.utMonth(interval, containsEntryDate: $0.date) }
             .sorted(by: sortEntries(lhs:rhs:))
     }
 

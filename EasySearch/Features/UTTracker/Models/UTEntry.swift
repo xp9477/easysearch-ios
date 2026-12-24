@@ -390,6 +390,32 @@ struct UTMonthSummary: Identifiable, Hashable {
 }
 
 enum UTTrackerSnapshot {
+    static func monthSummary(
+        entries: [UTEntry],
+        for monthDate: Date,
+        asOf now: Date? = nil,
+        calendar: Calendar = .utTracker,
+        holidayCalendar: UTHolidayCalendar? = nil
+    ) -> UTMonthSummary {
+        let monthInterval = calendar.dateInterval(of: .month, for: monthDate)
+            ?? DateInterval(start: calendar.startOfDay(for: monthDate), duration: 31 * 24 * 60 * 60)
+        let monthStart = monthInterval.start
+        let monthEnd = calendar.date(byAdding: .day, value: -1, to: monthInterval.end) ?? monthStart
+        let elapsedInterval = calendar.utMonthElapsedInterval(in: monthInterval, asOf: now ?? monthInterval.end)
+
+        let totalHours = entries
+            .filter { calendar.utMonth(monthInterval, containsEntryDate: $0.date) }
+            .reduce(0) { $0 + $1.hours }
+
+        return UTMonthSummary(
+            monthStart: monthStart,
+            monthEnd: monthEnd,
+            totalHours: totalHours,
+            elapsedWorkingDays: calendar.utWorkingDays(in: elapsedInterval, holidayCalendar: holidayCalendar).count,
+            totalWorkingDays: calendar.utWorkingDays(in: monthInterval, holidayCalendar: holidayCalendar).count
+        )
+    }
+
     static func currentMonthSummary(
         userDefaults: UserDefaults = .standard,
         calendar: Calendar = .utTracker,
@@ -399,23 +425,12 @@ enum UTTrackerSnapshot {
         let year = calendar.component(.year, from: now)
         let effectiveHolidayCalendar = holidayCalendar
             ?? UTHolidayCalendarStore(userDefaults: userDefaults).cachedCalendar(for: [year], calendar: calendar)
-        let monthInterval = calendar.dateInterval(of: .month, for: now)
-            ?? DateInterval(start: calendar.startOfDay(for: now), duration: 31 * 24 * 60 * 60)
-        let monthStart = monthInterval.start
-        let monthEnd = calendar.date(byAdding: .day, value: -1, to: monthInterval.end) ?? monthStart
-        let elapsedInterval = calendar.utMonthElapsedInterval(in: monthInterval, asOf: now)
-
-        let totalHours = UTTrackerLocalStore(userDefaults: userDefaults)
-            .loadEntries()
-            .filter { monthInterval.contains($0.date) }
-            .reduce(0) { $0 + $1.hours }
-
-        return UTMonthSummary(
-            monthStart: monthStart,
-            monthEnd: monthEnd,
-            totalHours: totalHours,
-            elapsedWorkingDays: calendar.utWorkingDays(in: elapsedInterval, holidayCalendar: effectiveHolidayCalendar).count,
-            totalWorkingDays: calendar.utWorkingDays(in: monthInterval, holidayCalendar: effectiveHolidayCalendar).count
+        return monthSummary(
+            entries: UTTrackerLocalStore(userDefaults: userDefaults).loadEntries(),
+            for: now,
+            asOf: now,
+            calendar: calendar,
+            holidayCalendar: effectiveHolidayCalendar
         )
     }
 }
@@ -434,11 +449,20 @@ extension Calendar {
         return !isDateInWeekend(day)
     }
 
-    /// Working days strictly before the calendar day of `now`.
-    /// Pass the month interval's end to include every day in that month.
+    /// Working days in `monthInterval` up to and including the calendar day of `now`
+    /// in this calendar's time zone (counted once).
+    /// Pass `monthInterval.end` to include every day in that month.
     func utMonthElapsedInterval(in monthInterval: DateInterval, asOf now: Date) -> DateInterval {
-        let elapsedEnd = min(monthInterval.end, startOfDay(for: now))
+        let dayStart = startOfDay(for: now)
+        let inclusiveEnd = date(byAdding: .day, value: 1, to: dayStart) ?? monthInterval.end
+        let elapsedEnd = min(monthInterval.end, inclusiveEnd)
         return DateInterval(start: monthInterval.start, end: max(monthInterval.start, elapsedEnd))
+    }
+
+    /// Half-open membership check `[monthInterval.start, monthInterval.end)` so entries
+    /// normalized to the start of the next month's first day are never counted in this month.
+    func utMonth(_ monthInterval: DateInterval, containsEntryDate date: Date) -> Bool {
+        date >= monthInterval.start && date < monthInterval.end
     }
 
     func utWorkingDays(in interval: DateInterval, holidayCalendar: UTHolidayCalendar? = nil) -> [Date] {

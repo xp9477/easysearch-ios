@@ -36,9 +36,9 @@ final class UTTrackerMonthSummaryTests: XCTestCase {
         XCTAssertLessThanOrEqual(summary.elapsedWorkingDays, summary.totalWorkingDays)
     }
 
-    func testOctober2026ScheduleExcludesTodayFromElapsedHours() throws {
+    func testOctober2026ScheduleIncludesTodayOnceInElapsedHours() throws {
         let userDefaults = makeUserDefaults()
-        let calendar = Calendar.utTracker
+        let calendar = makeShanghaiCalendar()
         let holidayCalendar = UTHolidayCalendar.chinaPRC2026(calendar: calendar)
         let formatter = makeFormatter(calendar: calendar)
 
@@ -65,33 +65,203 @@ final class UTTrackerMonthSummaryTests: XCTestCase {
         XCTAssertFalse(calendar.isUTWorkingDay(sunday, holidayCalendar: holidayCalendar))
 
         let startOfToday = try XCTUnwrap(formatter.date(from: "2026-10-13"))
-        let now = startOfToday.addingTimeInterval(15 * 60 * 60)
-        let summary = UTTrackerSnapshot.currentMonthSummary(
-            userDefaults: userDefaults,
-            calendar: calendar,
-            now: now,
-            holidayCalendar: holidayCalendar
-        )
+        let midday = startOfToday.addingTimeInterval(15 * 60 * 60)
+        let endOfToday = startOfToday.addingTimeInterval(24 * 60 * 60 - 1)
 
-        let monthInterval = try XCTUnwrap(calendar.dateInterval(of: .month, for: now))
-        let elapsedDays = calendar.utWorkingDays(
-            in: calendar.utMonthElapsedInterval(in: monthInterval, asOf: now),
-            holidayCalendar: holidayCalendar
-        )
-        XCTAssertEqual(
-            elapsedDays.map { formatter.string(from: $0) },
-            ["2026-10-08", "2026-10-09", "2026-10-10", "2026-10-12"]
-        )
-        XCTAssertEqual(summary.elapsedWorkingDays, 4)
-        XCTAssertEqual(summary.elapsedMonthHours, 32, accuracy: 0.001)
-        XCTAssertFalse(elapsedDays.contains(startOfToday))
+        for probe in [startOfToday, midday, endOfToday] {
+            let summary = UTTrackerSnapshot.currentMonthSummary(
+                userDefaults: userDefaults,
+                calendar: calendar,
+                now: probe,
+                holidayCalendar: holidayCalendar
+            )
 
+            let monthInterval = try XCTUnwrap(calendar.dateInterval(of: .month, for: probe))
+            let elapsedDays = calendar.utWorkingDays(
+                in: calendar.utMonthElapsedInterval(in: monthInterval, asOf: probe),
+                holidayCalendar: holidayCalendar
+            )
+            XCTAssertEqual(
+                elapsedDays.map { formatter.string(from: $0) },
+                ["2026-10-08", "2026-10-09", "2026-10-10", "2026-10-12", "2026-10-13"]
+            )
+            XCTAssertEqual(summary.elapsedWorkingDays, 5)
+            XCTAssertEqual(summary.elapsedMonthHours, 40, accuracy: 0.001)
+            XCTAssertEqual(summary.targetHours, 28, accuracy: 0.001)
+            XCTAssertEqual(elapsedDays.filter { $0 == startOfToday }.count, 1)
+        }
+
+        let monthInterval = try XCTUnwrap(calendar.dateInterval(of: .month, for: startOfToday))
         let completedDays = calendar.utWorkingDays(
             in: calendar.utMonthElapsedInterval(in: monthInterval, asOf: monthInterval.end),
             holidayCalendar: holidayCalendar
         )
-        XCTAssertTrue(completedDays.contains(startOfToday))
-        XCTAssertGreaterThan(completedDays.count, summary.elapsedWorkingDays)
+        XCTAssertEqual(completedDays.filter { $0 == startOfToday }.count, 1)
+        XCTAssertGreaterThan(completedDays.count, 5)
+    }
+
+    func testFirstDayOfMonthStartsCountingTodayWhenWorkingDayAndStaysZeroOnHoliday() throws {
+        let userDefaults = makeUserDefaults()
+        let calendar = makeShanghaiCalendar()
+        let holidayCalendar = UTHolidayCalendar.chinaPRC2026(calendar: calendar)
+        let formatter = makeFormatter(calendar: calendar)
+
+        // 2026-07-01 is Wednesday (normal working day)
+        let julyFirstStart = try XCTUnwrap(formatter.date(from: "2026-07-01"))
+        let julyFirstNoon = julyFirstStart.addingTimeInterval(12 * 60 * 60)
+        userDefaults.set(
+            try JSONEncoder().encode([UTEntry(date: julyFirstStart, hours: 8, note: "day1")]),
+            forKey: UTTrackerStorage.entriesKey
+        )
+        let julySummary = UTTrackerSnapshot.currentMonthSummary(
+            userDefaults: userDefaults,
+            calendar: calendar,
+            now: julyFirstNoon,
+            holidayCalendar: holidayCalendar
+        )
+        XCTAssertEqual(julySummary.elapsedWorkingDays, 1)
+        XCTAssertEqual(julySummary.elapsedMonthHours, 8, accuracy: 0.001)
+        XCTAssertEqual(julySummary.targetHours, 5.6, accuracy: 0.001)
+        XCTAssertEqual(julySummary.elapsedMonthProgress, 1.0, accuracy: 0.001)
+
+        // 2026-10-01 is National Day holiday -> elapsed working days remains 0
+        let octFirst = try XCTUnwrap(formatter.date(from: "2026-10-01")).addingTimeInterval(10 * 60 * 60)
+        let octFirstSummary = UTTrackerSnapshot.currentMonthSummary(
+            userDefaults: userDefaults,
+            calendar: calendar,
+            now: octFirst,
+            holidayCalendar: holidayCalendar
+        )
+        XCTAssertEqual(octFirstSummary.elapsedWorkingDays, 0)
+        XCTAssertEqual(octFirstSummary.elapsedMonthHours, 0, accuracy: 0.001)
+    }
+
+    func testCrossDayBoundaryRespectsBusinessTimeZone() throws {
+        let userDefaults = makeUserDefaults()
+        let shanghaiCalendar = makeShanghaiCalendar()
+        let holidayCalendar = UTHolidayCalendar.chinaPRC2026(calendar: shanghaiCalendar)
+
+        let isoFormatter = ISO8601DateFormatter()
+        // 2026-10-12 23:59:59+08:00 (still Oct 12 in Asia/Shanghai)
+        let beforeMidnight = try XCTUnwrap(isoFormatter.date(from: "2026-10-12T23:59:59+08:00"))
+        // 2026-10-13 00:00:00+08:00 (= 2026-10-12T16:00:00Z, already Oct 13 in Asia/Shanghai)
+        let atMidnight = try XCTUnwrap(isoFormatter.date(from: "2026-10-13T00:00:00+08:00"))
+
+        let beforeSummary = UTTrackerSnapshot.currentMonthSummary(
+            userDefaults: userDefaults,
+            calendar: shanghaiCalendar,
+            now: beforeMidnight,
+            holidayCalendar: holidayCalendar
+        )
+        let afterSummary = UTTrackerSnapshot.currentMonthSummary(
+            userDefaults: userDefaults,
+            calendar: shanghaiCalendar,
+            now: atMidnight,
+            holidayCalendar: holidayCalendar
+        )
+
+        XCTAssertEqual(beforeSummary.elapsedWorkingDays, 4) // Oct 8, 9, 10, 12
+        XCTAssertEqual(afterSummary.elapsedWorkingDays, 5)  // Oct 8, 9, 10, 12, 13
+        XCTAssertEqual(afterSummary.elapsedMonthHours, 40, accuracy: 0.001)
+    }
+
+    func testCrossMonthBoundaryExcludesNextMonthEntriesAndClampsLastDay() throws {
+        let userDefaults = makeUserDefaults()
+        let calendar = makeShanghaiCalendar()
+        let holidayCalendar = UTHolidayCalendar.chinaPRC2026(calendar: calendar)
+        let formatter = makeFormatter(calendar: calendar)
+
+        let oct13 = try XCTUnwrap(formatter.date(from: "2026-10-13"))
+        let nov01 = try XCTUnwrap(formatter.date(from: "2026-11-01"))
+        let sep30End = try XCTUnwrap(formatter.date(from: "2026-09-30")).addingTimeInterval(24 * 60 * 60 - 1)
+
+        // Entry normalized to startOfDay(2026-11-01) equals October's monthInterval.end.
+        // It must NOT leak into October's totalHours.
+        let entries = [
+            UTEntry(date: oct13, hours: 8, note: "oct"),
+            UTEntry(date: nov01, hours: 6, note: "nov1")
+        ]
+        userDefaults.set(try JSONEncoder().encode(entries), forKey: UTTrackerStorage.entriesKey)
+
+        let octSummary = UTTrackerSnapshot.currentMonthSummary(
+            userDefaults: userDefaults,
+            calendar: calendar,
+            now: oct13,
+            holidayCalendar: holidayCalendar
+        )
+        XCTAssertEqual(octSummary.totalHours, 8, accuracy: 0.001)
+
+        let novSummary = UTTrackerSnapshot.currentMonthSummary(
+            userDefaults: userDefaults,
+            calendar: calendar,
+            now: nov01,
+            holidayCalendar: holidayCalendar
+        )
+        XCTAssertEqual(novSummary.totalHours, 6, accuracy: 0.001)
+
+        // Last day of September (Wednesday 2026-09-30) should equal full month working days without overflowing.
+        let sepSummary = UTTrackerSnapshot.currentMonthSummary(
+            userDefaults: userDefaults,
+            calendar: calendar,
+            now: sep30End,
+            holidayCalendar: holidayCalendar
+        )
+        XCTAssertEqual(sepSummary.elapsedWorkingDays, sepSummary.totalWorkingDays)
+
+        // `asOf` strictly before month start produces 0 elapsed days.
+        let octInterval = try XCTUnwrap(calendar.dateInterval(of: .month, for: oct13))
+        let beforeOctElapsed = calendar.utWorkingDays(
+            in: calendar.utMonthElapsedInterval(in: octInterval, asOf: sep30End),
+            holidayCalendar: holidayCalendar
+        )
+        XCTAssertTrue(beforeOctElapsed.isEmpty)
+    }
+
+    func testViewModelAndSnapshotAgreeOnTodayInclusiveSummary() async throws {
+        let userDefaults = makeUserDefaults()
+        let calendar = makeShanghaiCalendar()
+        let holidayCalendar = UTHolidayCalendar.chinaPRC2026(calendar: calendar)
+        let formatter = makeFormatter(calendar: calendar)
+        let makeupDay = try XCTUnwrap(formatter.date(from: "2026-10-10"))
+        let oct08 = try XCTUnwrap(formatter.date(from: "2026-10-08"))
+
+        await MainActor.run {
+            let store = UTTrackerLocalStore(userDefaults: userDefaults)
+            store.saveEntries([
+                UTEntry(date: oct08, hours: 8, note: "d1"),
+                UTEntry(date: makeupDay, hours: 8, note: "makeup")
+            ])
+
+            let vm = UTTrackerViewModel(
+                store: store,
+                userDefaults: userDefaults,
+                calendar: calendar,
+                holidayCalendar: holidayCalendar
+            )
+
+            let vmSummary = vm.summary(for: makeupDay)
+            let snapshotSummary = UTTrackerSnapshot.currentMonthSummary(
+                userDefaults: userDefaults,
+                calendar: calendar,
+                now: makeupDay,
+                holidayCalendar: holidayCalendar
+            )
+
+            XCTAssertEqual(vmSummary, snapshotSummary)
+            XCTAssertEqual(vmSummary.elapsedWorkingDays, 3) // Oct 8, 9, 10 (makeup Saturday included)
+            XCTAssertEqual(vmSummary.elapsedMonthHours, 24, accuracy: 0.001)
+            XCTAssertEqual(vmSummary.totalHours, 16, accuracy: 0.001)
+            XCTAssertEqual(vmSummary.targetHours, 16.8, accuracy: 0.001)
+        }
+    }
+
+    private func makeShanghaiCalendar() -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "zh_CN")
+        calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        calendar.firstWeekday = 2
+        calendar.minimumDaysInFirstWeek = 4
+        return calendar
     }
 
     func testNonWorkingDayHoursStillMoveTargetProgress() throws {

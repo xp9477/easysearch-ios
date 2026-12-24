@@ -10,7 +10,6 @@ public struct DashboardView: View {
     @EnvironmentObject private var statusCenter: FeatureStatusCenter
     @EnvironmentObject private var navigationState: AppNavigationState
     @ObservedObject private var cloudViewModel = CloudSyncViewModel.shared
-    @ObservedObject private var storage = WebDAVSettingsStore.shared
 
     @StateObject private var utViewModel = UTTrackerViewModel()
     @StateObject private var expenseViewModel = ExpenseAssistantViewModel()
@@ -566,7 +565,7 @@ public struct DashboardView: View {
             return "实时预览 · 含 +\(Self.hoursNumberText(draftUTHours))"
         }
         if summary.elapsedWorkingDays == 0 {
-            return "本月首个工作日"
+            return "本月暂未计入工作日"
         }
         if summary.isTargetMet {
             let surplus = max(0, summary.totalHours - summary.targetHours)
@@ -956,51 +955,13 @@ public struct DashboardView: View {
     }
 
     private func gridCellMeta(for feature: any AppFeature) -> (subtitle: String, footnote: String, footnoteColor: Color, isActive: Bool) {
-        switch feature.id {
-        case "webdav":
-            let count = storage.locations.count
-            let activeName = storage.selectedLocation?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let protocolLabel: String = {
-                guard !storage.locations.isEmpty else { return "WebDAV · SMB" }
-                let hasSMB = storage.locations.contains(where: \.isSMB)
-                let hasWebDAV = storage.locations.contains(where: { !$0.isSMB })
-                switch (hasWebDAV, hasSMB) {
-                case (true, true): return "WebDAV + SMB"
-                case (false, true): return "SMB"
-                default: return "WebDAV"
-                }
-            }()
-            return (
-                subtitle: activeName.isEmpty ? "外部存储服务器" : activeName,
-                footnote: count == 0 ? "轻点配置连接" : "\(protocolLabel) · \(count) 个挂载",
-                footnoteColor: count == 0 ? ESUI.inkTertiary : ESUI.inkTertiary,
-                isActive: count > 0
-            )
-        case "qinglong-management":
-            let profile = QingLongPanelLocalStore().loadProfile()
-            if let profile {
-                return (
-                    subtitle: profile.hostLabel,
-                    footnote: "已连接 · 定时运维",
-                    footnoteColor: ESUI.sage,
-                    isActive: true
-                )
-            }
-            return (
-                subtitle: "定时任务面板",
-                footnote: "未连接面板",
-                footnoteColor: ESUI.inkTertiary,
-                isActive: false
-            )
-        default:
-            let status = statusCenter.summary(for: feature.id)
-            return (
-                subtitle: feature.summary,
-                footnote: status.text,
-                footnoteColor: status.kind == .ready ? ESUI.sage : ESUI.inkSecondary,
-                isActive: status.kind == .ready
-            )
-        }
+        let status = statusCenter.summary(for: feature.id)
+        return (
+            subtitle: feature.summary,
+            footnote: status.text,
+            footnoteColor: status.kind == .ready ? ESUI.sage : ESUI.inkSecondary,
+            isActive: status.kind == .ready
+        )
     }
 
     // MARK: - Private Section & Whisper Footer
@@ -1190,8 +1151,6 @@ public struct DashboardView: View {
     @ViewBuilder
     private func hiddenSpaceDestination(for route: HiddenSpaceRoute) -> some View {
         switch route {
-        case .btDownloads:
-            HiddenBTView()
         case .javDBSettings:
             HiddenJavDBSettingsDetailView()
         case .fourKHD:

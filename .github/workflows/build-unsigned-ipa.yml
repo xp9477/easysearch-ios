@@ -31,16 +31,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Go for BitTorrent
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
-        with:
-          go-version-file: TorrentEngine/go.mod
-          cache-dependency-path: TorrentEngine/go.sum
-
-      - name: Test local BitTorrent and eD2k transfers
-        working-directory: TorrentEngine
-        run: go test -tags nosqlite,noboltdb ./...
-
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
@@ -119,31 +109,8 @@ jobs:
         run: |
           set -euo pipefail
           APP_PATH="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/EasySearch.app"
-          SHARE_EXTENSION="$APP_PATH/PlugIns/EasySearchShare.appex"
-          FILE_PROVIDER_EXTENSION="$APP_PATH/PlugIns/EasySearchFileProvider.appex"
           test -d "$APP_PATH"
           test -x "$APP_PATH/EasySearch"
-          test -d "$SHARE_EXTENSION"
-          test -x "$SHARE_EXTENSION/EasySearchShare"
-          test -d "$FILE_PROVIDER_EXTENSION"
-          test -x "$FILE_PROVIDER_EXTENSION/EasySearchFileProvider"
-          test -d "$APP_PATH/Frameworks/AMSMB2.framework"
-
-          # Verify build numbers and marketing versions match across main app and extensions
-          APP_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")"
-          SHARE_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$SHARE_EXTENSION/Info.plist")"
-          FP_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$FILE_PROVIDER_EXTENSION/Info.plist")"
-          if [[ "$APP_BUILD" != "$FP_BUILD" || "$APP_BUILD" != "$SHARE_BUILD" ]]; then
-            echo "Build number mismatch: App=$APP_BUILD, FileProvider=$FP_BUILD, Share=$SHARE_BUILD" >&2
-            exit 1
-          fi
-
-          APP_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")"
-          FP_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$FILE_PROVIDER_EXTENSION/Info.plist")"
-          if [[ "$APP_VER" != "$FP_VER" ]]; then
-            echo "Short version string mismatch: App=$APP_VER, FileProvider=$FP_VER" >&2
-            exit 1
-          fi
 
           # Supabase credentials must be injected from secrets, not left as $(VAR).
           for key in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY; do
@@ -169,9 +136,6 @@ jobs:
           set -euo pipefail
           unzip -l EasySearch-unsigned.ipa > "$RUNNER_TEMP/ipa-contents.txt"
           grep -q 'Payload/EasySearch.app/EasySearch' "$RUNNER_TEMP/ipa-contents.txt"
-          grep -q 'Payload/EasySearch.app/PlugIns/EasySearchShare.appex/EasySearchShare' "$RUNNER_TEMP/ipa-contents.txt"
-          grep -q 'Payload/EasySearch.app/PlugIns/EasySearchFileProvider.appex/EasySearchFileProvider' "$RUNNER_TEMP/ipa-contents.txt"
-          grep -q 'Payload/EasySearch.app/Frameworks/AMSMB2.framework' "$RUNNER_TEMP/ipa-contents.txt"
           if grep -Eq '_CodeSignature|embedded.mobileprovision' "$RUNNER_TEMP/ipa-contents.txt"; then
             echo 'Unexpected signing files found in unsigned IPA.' >&2
             exit 1

@@ -94,8 +94,10 @@ final class AppGroupRollbackTests: XCTestCase {
         standard.set(["Google": 5], forKey: "search.engineUsage.counts.v1")
         standard.set(Data("workout".utf8), forKey: "training_log.snapshot.v1")
         standard.set(Data("rates".utf8), forKey: "currencyConverter.cachedRates.v2")
+        standard.set(Data("ql".utf8), forKey: "qinglong.panel_profile.v1")
+        standard.set(Data("webdav".utf8), forKey: "webdav.locations.v2")
         standard.set(
-            ["training-log", "uttracker", "easysearch", "currency", "webdav"],
+            ["training-log", "uttracker", "easysearch", "currency", "qinglong-management", "webdav", "expense-assistant"],
             forKey: "featureRegistry.moduleFeatureOrder"
         )
         let keptExpense = Data("keep-expense".utf8)
@@ -107,9 +109,11 @@ final class AppGroupRollbackTests: XCTestCase {
         XCTAssertNil(standard.dictionary(forKey: "search.engineUsage.counts.v1"))
         XCTAssertNil(standard.data(forKey: "training_log.snapshot.v1"))
         XCTAssertNil(standard.data(forKey: "currencyConverter.cachedRates.v2"))
+        XCTAssertNil(standard.data(forKey: "qinglong.panel_profile.v1"))
+        XCTAssertNil(standard.data(forKey: "webdav.locations.v2"))
         XCTAssertEqual(
             standard.stringArray(forKey: "featureRegistry.moduleFeatureOrder"),
-            ["uttracker", "webdav"]
+            ["uttracker", "expense-assistant"]
         )
         XCTAssertEqual(standard.data(forKey: ExpenseAssistantStorage.snapshotKey), keptExpense)
     }
@@ -122,12 +126,18 @@ final class AppGroupRollbackTests: XCTestCase {
         XCTAssertEqual(nav.pendingModuleID, "uttracker")
         XCTAssertFalse(nav.isPresentingSettings)
 
-        XCTAssertTrue(nav.handleDeepLink(try XCTUnwrap(URL(string: "easysearch://storage"))))
-        XCTAssertEqual(nav.pendingModuleID, "webdav")
+        XCTAssertTrue(nav.handleDeepLink(try XCTUnwrap(URL(string: "easysearch://expense"))))
+        XCTAssertEqual(nav.pendingModuleID, "expense-assistant")
+        XCTAssertFalse(nav.isPresentingSettings)
 
         XCTAssertTrue(nav.handleDeepLink(try XCTUnwrap(URL(string: "orbit://settings"))))
         XCTAssertTrue(nav.isPresentingSettings)
 
+        XCTAssertFalse(nav.handleDeepLink(try XCTUnwrap(URL(string: "easysearch://storage"))))
+        XCTAssertFalse(nav.handleDeepLink(try XCTUnwrap(URL(string: "easysearch://webdav"))))
+        XCTAssertFalse(nav.handleDeepLink(try XCTUnwrap(URL(string: "easysearch://qinglong"))))
+        XCTAssertFalse(nav.handleDeepLink(try XCTUnwrap(URL(string: "orbit://storage"))))
+        XCTAssertFalse(nav.handleDeepLink(try XCTUnwrap(URL(string: "orbit://qinglong"))))
         XCTAssertFalse(nav.handleDeepLink(try XCTUnwrap(URL(string: "easysearch://search?q=test"))))
         XCTAssertFalse(nav.handleDeepLink(try XCTUnwrap(URL(string: "easysearch://training"))))
         XCTAssertFalse(nav.handleDeepLink(try XCTUnwrap(URL(string: "orbit://currency"))))
@@ -138,12 +148,12 @@ final class AppGroupRollbackTests: XCTestCase {
         let publicIDs = Set(registry.moduleListFeatures.map(\.id))
         XCTAssertEqual(
             publicIDs,
-            ["uttracker", "expense-assistant", "qinglong-management", "webdav"]
+            ["uttracker", "expense-assistant"]
         )
         let focusIDs = Set(registry.moduleListFeatures.filter { $0.homeSlot == .focus }.map(\.id))
         let gridIDs = Set(registry.moduleListFeatures.filter { $0.homeSlot == .grid }.map(\.id))
         XCTAssertEqual(focusIDs, ["uttracker", "expense-assistant"])
-        XCTAssertEqual(gridIDs, ["qinglong-management", "webdav"])
+        XCTAssertTrue(gridIDs.isEmpty)
         XCTAssertTrue(registry.primaryTabFeatures.isEmpty)
         XCTAssertEqual(registry.hiddenFeatures.map(\.id), ["hidden-space"])
         XCTAssertEqual(registry.hiddenFeatures.first?.homeSlot, .hidden)

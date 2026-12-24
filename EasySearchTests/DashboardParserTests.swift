@@ -3,25 +3,6 @@ import XCTest
 @testable import EasySearch
 
 final class DashboardParserTests: XCTestCase {
-    func testDownloadETAAndLegacyIndex() throws {
-        let json = """
-        [{"id":"00000000-0000-0000-0000-000000000001","magnet":"","name":"sample","hash":"abc",
-          "received":500,"total":1501,"peers":8,"paused":false,"complete":false,"error":""}]
-        """
-        var job = try JSONDecoder().decode([BTDownload].self, from: Data(json.utf8))[0]
-        XCTAssertEqual(job.peers, 0)
-        XCTAssertNil(job.remaining)
-        job.down = 500
-        XCTAssertEqual(job.remaining, 3)
-        job.paused = true
-        XCTAssertNil(job.remaining)
-        job.paused = false
-        job.total = 0
-        XCTAssertNil(job.remaining)
-        let restored = try JSONDecoder().decode(BTDownload.self, from: JSONEncoder().encode(job))
-        XCTAssertEqual(restored.down, 0)
-    }
-
     func test4KHDAlbumParserNormalizesAndDeduplicatesAlbums() {
         let html = """
         <li class="wp-block-post">

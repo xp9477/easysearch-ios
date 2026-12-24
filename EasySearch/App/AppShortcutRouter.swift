@@ -20,10 +20,6 @@ final class AppShortcutRouter: ObservableObject {
             navigationState.openModule("uttracker")
         case "com.easysearch.shortcut.expense":
             navigationState.openModule("expense-assistant")
-        case "com.easysearch.shortcut.storage":
-            navigationState.openModule("webdav")
-        case "com.easysearch.shortcut.qinglong":
-            navigationState.openModule("qinglong-management")
         default:
             break
         }
